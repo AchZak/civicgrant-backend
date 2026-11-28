@@ -90,9 +90,9 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = {
                 path: '/actuator/health/liveness'
                 port: appPort
               }
-              periodSeconds: 5
+              periodSeconds: 1
               timeoutSeconds: 3
-              failureThreshold: 36
+              failureThreshold: 180
             }
             {
               type: 'Liveness'
