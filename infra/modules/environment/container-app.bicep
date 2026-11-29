@@ -22,13 +22,12 @@ param identityId string
 @description('Environment variables of the container: name and value pairs.')
 param environmentVariables array
 
-// Strings because Bicep has no decimals. On Consumption, 1 vCPU goes with 2Gi.
-// Not 0.5: the JVM and Spring took 17 s of a cold start on it. Only running seconds are billed.
+// Strings because Bicep has no decimals. On Consumption, 0.5 vCPU goes with 1Gi.
 @description('vCPUs per replica, written as a decimal string.')
-param cpu string = '1.0'
+param cpu string = '0.5'
 
 @description('Memory per replica, paired with the CPU above.')
-param memory string = '2Gi'
+param memory string = '1Gi'
 
 @description('Fewest replicas running.')
 param minReplicas int = 0
