@@ -9,6 +9,8 @@
   "baseBranchPatterns": ["develop"],
   "timezone": "Europe/Brussels",
   "labels": ["dependencies"],
+  "minimumReleaseAge": "14 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "packageRules": [
     {
       "description": "Our own modules are built here, not downloaded",

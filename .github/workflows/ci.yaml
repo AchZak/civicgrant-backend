@@ -29,7 +29,7 @@ jobs:
 
   verify:
     name: Verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out code
@@ -66,7 +66,7 @@ jobs:
   publish:
     name: Publish image
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -115,7 +115,7 @@ jobs:
     name: Deploy to test
     needs: publish
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # The first deployment creates the Container Apps environment, which takes a while.
     timeout-minutes: 30
     # The deploy identity trusts only tokens for this GitHub Environment, and its
@@ -143,6 +143,20 @@ jobs:
       APP_IDENTITY_PRINCIPAL_ID: ${{ vars.APP_IDENTITY_PRINCIPAL_ID }}
       API_CLIENT_ID: ${{ vars.API_CLIENT_ID }}
     steps:
+      # A missing variable is otherwise empty, or for AZURE_CLIENT_ID the repository's,
+      # and the job fails much later with an error that doesn't name it.
+      - name: Check variables
+        run: |
+          missing=0
+          for name in REGISTRY_LOGIN_SERVER POSTGRES_HOST DOCUMENTS_ENDPOINT ALERT_ACTION_GROUP_ID \
+              APP_IDENTITY_ID APP_IDENTITY_CLIENT_ID APP_IDENTITY_PRINCIPAL_ID API_CLIENT_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Variable $name is empty. Set it on the repository or on the GitHub Environment."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

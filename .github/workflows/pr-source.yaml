@@ -24,7 +24,7 @@ jobs:
   source-branch:
     # Required by the main ruleset under this name.
     name: Source branch
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
       # A fork can have a develop branch too, hence the repository check.
