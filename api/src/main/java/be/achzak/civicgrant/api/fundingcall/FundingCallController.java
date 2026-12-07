@@ -3,18 +3,20 @@ package be.achzak.civicgrant.api.fundingcall;
 import be.achzak.civicgrant.api.generated.api.FundingCallsApi;
 import be.achzak.civicgrant.api.generated.model.FundingCallCollectionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallDto;
+import be.achzak.civicgrant.api.generated.model.FundingCallStatusDto;
 import be.achzak.civicgrant.api.generated.model.OpenFundingCallRequestDto;
 import be.achzak.civicgrant.api.security.CurrentActor;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallUseCase;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFundingCallsQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFundingCallsUseCase;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import java.net.URI;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -24,7 +26,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 class FundingCallController implements FundingCallsApi {
 
     private final OpenFundingCallUseCase openFundingCall;
-    private final ListOpenFundingCallsUseCase listOpenFundingCalls;
+    private final ListFundingCallsUseCase listFundingCalls;
     private final GetFundingCallUseCase getFundingCall;
     private final CurrentActor currentActor;
 
@@ -37,9 +39,9 @@ class FundingCallController implements FundingCallsApi {
     }
 
     @Override
-    public ResponseEntity<FundingCallCollectionDto> listOpenFundingCalls() {
-        ListOpenFundingCallsQuery query = new ListOpenFundingCallsQuery(currentActor.get());
-        return ResponseEntity.ok(FundingCallApiMapper.toDto(listOpenFundingCalls.list(query)));
+    public ResponseEntity<FundingCallCollectionDto> listFundingCalls(@Nullable FundingCallStatusDto status) {
+        ListFundingCallsQuery query = FundingCallApiMapper.toQuery(status, currentActor.get());
+        return ResponseEntity.ok(FundingCallApiMapper.toDto(listFundingCalls.list(query)));
     }
 
     @Override

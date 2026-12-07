@@ -24,14 +24,15 @@ import be.achzak.civicgrant.core.common.domain.error.ForbiddenException;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFundingCallsQuery;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.InMemoryFundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.application.service.GetFundingCallService;
-import be.achzak.civicgrant.core.fundingcall.application.service.ListOpenFundingCallsService;
+import be.achzak.civicgrant.core.fundingcall.application.service.ListFundingCallsService;
 import be.achzak.civicgrant.core.fundingcall.application.service.OpenFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.ApproveApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.AttachDocumentCommand;
@@ -127,10 +128,10 @@ class UseCaseAccessTest {
                     actor -> new GetFundingCallService(fundingCalls())
                             .get(new GetFundingCallQuery(FundingCallId.generate(), actor))),
             useCase(
-                    "list the open funding calls",
+                    "list funding calls",
                     EnumSet.allOf(Role.class),
-                    actor -> new ListOpenFundingCallsService(fundingCalls(), CLOCK)
-                            .list(new ListOpenFundingCallsQuery(actor))),
+                    actor -> new ListFundingCallsService(fundingCalls(), CLOCK)
+                            .list(new ListFundingCallsQuery(FundingCallStatus.OPEN, actor))),
             useCase(
                     "register an organisation",
                     EnumSet.of(APPLICANT),

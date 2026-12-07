@@ -4,16 +4,20 @@ import static java.time.ZoneOffset.UTC;
 
 import be.achzak.civicgrant.api.generated.model.FundingCallCollectionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallDto;
+import be.achzak.civicgrant.api.generated.model.FundingCallStatusDto;
 import be.achzak.civicgrant.api.generated.model.LocalizedTextDto;
 import be.achzak.civicgrant.api.generated.model.OpenFundingCallRequestDto;
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 final class FundingCallApiMapper {
 
@@ -28,6 +32,14 @@ final class FundingCallApiMapper {
                 new Money(request.getTotalBudget()),
                 new Money(request.getMaxAmountPerApplication()),
                 actor);
+    }
+
+    static ListFundingCallsQuery toQuery(@Nullable FundingCallStatusDto status, Actor actor) {
+        return new ListFundingCallsQuery(status == null ? FundingCallStatus.OPEN : toDomain(status), actor);
+    }
+
+    static FundingCallStatus toDomain(FundingCallStatusDto status) {
+        return FundingCallStatus.valueOf(status.name());
     }
 
     static FundingCallCollectionDto toDto(List<FundingCall> fundingCalls) {

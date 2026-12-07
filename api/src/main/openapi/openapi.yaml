@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -51,17 +51,23 @@ paths:
   /fundingCalls:
     get:
       tags: [FundingCalls]
-      operationId: listOpenFundingCalls
-      summary: List the funding calls open for submissions
+      operationId: listFundingCalls
+      summary: List the funding calls in one status
       description: |
-        Roles: any. The calls whose submission period is open now, closing soonest first.
+        Roles: any. The calls in the given status at the moment of the request, the
+        open calls when `status` is left out. Open calls come closing soonest first,
+        upcoming calls opening soonest first, closed calls most recently closed first.
+      parameters:
+        - $ref: '#/components/parameters/FundingCallStatusFilter'
       responses:
         '200':
-          description: The open funding calls
+          description: The funding calls in that status
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/FundingCallCollection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -750,6 +756,13 @@ components:
       description: Only applications in this status
       schema:
         $ref: '#/components/schemas/ApplicationStatus'
+    FundingCallStatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Only funding calls in this status; the open calls when left out
+      schema:
+        $ref: '#/components/schemas/FundingCallStatus'
     FundingCallFilter:
       name: fundingCallId
       in: query
@@ -880,6 +893,14 @@ components:
           $ref: '#/components/schemas/Amount'
         remainingBudget:
           $ref: '#/components/schemas/Amount'
+
+    FundingCallStatus:
+      description: |
+        Where a funding call's submission period stands at a given moment: UPCOMING
+        before `opensAt`, OPEN from `opensAt` until just before `closesAt`, CLOSED
+        from `closesAt` on
+      type: string
+      enum: [UPCOMING, OPEN, CLOSED]
 
     OpenFundingCallRequest:
       description: |

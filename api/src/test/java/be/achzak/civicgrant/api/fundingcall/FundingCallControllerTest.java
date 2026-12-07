@@ -12,14 +12,15 @@ import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallUseCase;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFundingCallsQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFundingCallsUseCase;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.domain.BudgetEnvelope;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -45,7 +46,7 @@ class FundingCallControllerTest {
     private MockMvcTester mvc;
 
     @MockitoBean
-    private ListOpenFundingCallsUseCase listOpenFundingCalls;
+    private ListFundingCallsUseCase listFundingCalls;
 
     @MockitoBean
     private GetFundingCallUseCase getFundingCall;
@@ -175,73 +176,122 @@ class FundingCallControllerTest {
         }
     }
 
-    @Test
-    @DisplayName("returns the open funding calls with their dates and budget")
-    void returnsTheOpenFundingCallsWithTheirDatesAndBudget() {
-        // given
-        FundingCall fundingCall = fundingCall();
-        given(listOpenFundingCalls.list(new ListOpenFundingCallsQuery(actor(Role.APPLICANT))))
-                .willReturn(List.of(fundingCall));
+    @Nested
+    @DisplayName("Listing funding calls")
+    class Listing {
 
-        // when
-        MvcTestResult result = mvc.get()
-                .uri("/api/v1/fundingCalls")
-                .with(accessToken(Role.APPLICANT))
-                .exchange();
+        @Test
+        @DisplayName("returns the open funding calls with their dates and budget when no status is given")
+        void returnsTheOpenFundingCallsWhenNoStatusIsGiven() {
+            // given
+            FundingCall fundingCall = fundingCall();
+            given(listFundingCalls.list(new ListFundingCallsQuery(FundingCallStatus.OPEN, actor(Role.APPLICANT))))
+                    .willReturn(List.of(fundingCall));
 
-        // then
-        assertThat(result).hasStatusOk();
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.items[0].id")
-                .asString()
-                .isEqualTo(fundingCall.id().value().toString());
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.items[0].reference")
-                .asString()
-                .isEqualTo("NBH-2026");
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.items[0].title.fr")
-                .asString()
-                .isEqualTo("Projets de quartier 2026");
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.items[0].closesAt")
-                .asString()
-                .satisfies(closesAt ->
-                        assertThat(OffsetDateTime.parse(closesAt).toInstant()).isEqualTo(CLOSES_AT));
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.items[0].maxAmountPerApplication")
-                .asNumber()
-                .satisfies(
-                        amount -> assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("15000"));
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.items[0].remainingBudget")
-                .asNumber()
-                .satisfies(
-                        amount -> assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("37500"));
-    }
+            // when
+            MvcTestResult result = mvc.get()
+                    .uri("/api/v1/fundingCalls")
+                    .with(accessToken(Role.APPLICANT))
+                    .exchange();
 
-    @Test
-    @DisplayName("returns an empty item list when no funding call is open")
-    void returnsAnEmptyItemListWhenNoFundingCallIsOpen() {
-        // given
-        given(listOpenFundingCalls.list(new ListOpenFundingCallsQuery(actor(Role.ASSESSOR))))
-                .willReturn(List.of());
+            // then
+            assertThat(result).hasStatusOk();
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].id")
+                    .asString()
+                    .isEqualTo(fundingCall.id().value().toString());
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].reference")
+                    .asString()
+                    .isEqualTo("NBH-2026");
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].title.fr")
+                    .asString()
+                    .isEqualTo("Projets de quartier 2026");
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].closesAt")
+                    .asString()
+                    .satisfies(closesAt -> assertThat(
+                                    OffsetDateTime.parse(closesAt).toInstant())
+                            .isEqualTo(CLOSES_AT));
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].maxAmountPerApplication")
+                    .asNumber()
+                    .satisfies(amount ->
+                            assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("15000"));
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].remainingBudget")
+                    .asNumber()
+                    .satisfies(amount ->
+                            assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("37500"));
+        }
 
-        // when
-        MvcTestResult result = mvc.get()
-                .uri("/api/v1/fundingCalls")
-                .with(accessToken(Role.ASSESSOR))
-                .exchange();
+        @Test
+        @DisplayName("returns the funding calls in the status asked for")
+        void returnsTheFundingCallsInTheStatusAskedFor() {
+            // given
+            FundingCall fundingCall = fundingCall();
+            given(listFundingCalls.list(
+                            new ListFundingCallsQuery(FundingCallStatus.CLOSED, actor(Role.PROGRAMME_MANAGER))))
+                    .willReturn(List.of(fundingCall));
 
-        // then
-        assertThat(result).hasStatusOk();
-        assertThat(result).bodyJson().isLenientlyEqualTo("{\"items\": []}");
+            // when
+            MvcTestResult result = mvc.get()
+                    .uri("/api/v1/fundingCalls?status=CLOSED")
+                    .with(accessToken(Role.PROGRAMME_MANAGER))
+                    .exchange();
+
+            // then
+            assertThat(result).hasStatusOk();
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].id")
+                    .asString()
+                    .isEqualTo(fundingCall.id().value().toString());
+        }
+
+        @Test
+        @DisplayName("returns an empty item list when no funding call is in that status")
+        void returnsAnEmptyItemListWhenNoFundingCallIsInThatStatus() {
+            // given
+            given(listFundingCalls.list(new ListFundingCallsQuery(FundingCallStatus.UPCOMING, actor(Role.ASSESSOR))))
+                    .willReturn(List.of());
+
+            // when
+            MvcTestResult result = mvc.get()
+                    .uri("/api/v1/fundingCalls?status=UPCOMING")
+                    .with(accessToken(Role.ASSESSOR))
+                    .exchange();
+
+            // then
+            assertThat(result).hasStatusOk();
+            assertThat(result).bodyJson().isLenientlyEqualTo("{\"items\": []}");
+        }
+
+        @Test
+        @DisplayName("returns 400 badRequest for a status the contract doesn't know, without calling the use case")
+        void returns400BadRequestForAnUnknownStatus() {
+            // when
+            MvcTestResult result = mvc.get()
+                    .uri("/api/v1/fundingCalls?status=ARCHIVED")
+                    .with(accessToken(Role.APPLICANT))
+                    .exchange();
+
+            // then
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.type")
+                    .asString()
+                    .isEqualTo("urn:problem-type:belgif:badRequest");
+            then(listFundingCalls).shouldHaveNoInteractions();
+        }
     }
 
     @Test

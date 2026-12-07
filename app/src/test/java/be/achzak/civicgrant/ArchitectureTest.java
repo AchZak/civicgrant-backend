@@ -142,17 +142,25 @@ class ArchitectureTest {
     static final ArchRule outbound_ports_are_interfaces =
             classes().that().resideInAPackage(OUTBOUND_PORTS).should().beInterfaces();
 
+    // Top-level only: javac puts an enum switch's lookup table in a synthetic nested class.
     @ArchTest
     static final ArchRule services_implement_exactly_one_use_case = classes()
             .that()
             .resideInAPackage(SERVICES)
+            .and()
+            .areTopLevelClasses()
             .should()
             .haveSimpleNameEndingWith("Service")
             .andShould(implementExactlyOneUseCase());
 
     @ArchTest
-    static final ArchRule services_are_spring_services =
-            classes().that().resideInAPackage(SERVICES).should().beAnnotatedWith(Service.class);
+    static final ArchRule services_are_spring_services = classes()
+            .that()
+            .resideInAPackage(SERVICES)
+            .and()
+            .areTopLevelClasses()
+            .should()
+            .beAnnotatedWith(Service.class);
 
     @ArchTest
     static final ArchRule commands_run_read_write_and_queries_read_only = methods()
