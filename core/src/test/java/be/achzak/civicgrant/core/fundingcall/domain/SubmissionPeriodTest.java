@@ -86,5 +86,37 @@ class SubmissionPeriodTest {
             assertThat(closed).isTrue();
             assertThat(open).isFalse();
         }
+
+        @Test
+        @DisplayName("has the status upcoming just before it opens")
+        void hasTheStatusUpcomingJustBeforeItOpens() {
+            // when
+            FundingCallStatus status = period.statusAt(OPENS_AT.minusSeconds(1));
+
+            // then
+            assertThat(status).isEqualTo(FundingCallStatus.UPCOMING);
+        }
+
+        @Test
+        @DisplayName("has the status open from the opening moment until just before closing")
+        void hasTheStatusOpenFromTheOpeningMomentUntilJustBeforeClosing() {
+            // when
+            FundingCallStatus atOpening = period.statusAt(OPENS_AT);
+            FundingCallStatus justBeforeClosing = period.statusAt(CLOSES_AT.minusSeconds(1));
+
+            // then
+            assertThat(atOpening).isEqualTo(FundingCallStatus.OPEN);
+            assertThat(justBeforeClosing).isEqualTo(FundingCallStatus.OPEN);
+        }
+
+        @Test
+        @DisplayName("has the status closed from the closing moment")
+        void hasTheStatusClosedFromTheClosingMoment() {
+            // when
+            FundingCallStatus status = period.statusAt(CLOSES_AT);
+
+            // then
+            assertThat(status).isEqualTo(FundingCallStatus.CLOSED);
+        }
     }
 }

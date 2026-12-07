@@ -14,6 +14,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.BudgetEnvelope;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import be.achzak.civicgrant.persistence.PersistenceTest;
 import java.time.Duration;
@@ -69,22 +70,59 @@ class FundingCallPersistenceAdapterTest {
         assertThat(loaded).isEmpty();
     }
 
-    @Test
-    @DisplayName("finds the calls open from their opening instant until just before their closing one")
-    void findsTheCallsOpenFromTheirOpeningInstantUntilJustBeforeTheirClosingOne() {
-        // given
-        FundingCall openingNow = fundingCall("OPENING", NOW, NOW.plus(Duration.ofDays(10)));
-        FundingCall closingNow = fundingCall("CLOSING", NOW.minus(Duration.ofDays(30)), NOW);
-        FundingCall upcoming = fundingCall("UPCOMING", NOW.plus(Duration.ofDays(1)), NOW.plus(Duration.ofDays(30)));
-        insert(openingNow);
-        insert(closingNow);
-        insert(upcoming);
+    @Nested
+    @DisplayName("Finding calls by status")
+    class FindingCallsByStatus {
 
-        // when
-        List<FundingCall> open = fundingCalls.findOpenAt(NOW);
+        private final FundingCall openingNow = fundingCall("OPENING", NOW, NOW.plus(Duration.ofDays(10)));
+        private final FundingCall closingNow = fundingCall("CLOSING", NOW.minus(Duration.ofDays(30)), NOW);
+        private final FundingCall openingLater =
+                fundingCall("UPCOMING", NOW.plusSeconds(1), NOW.plus(Duration.ofDays(30)));
 
-        // then
-        assertThat(open).extracting(FundingCall::id).containsExactly(openingNow.id());
+        @Test
+        @DisplayName("finds the calls that open after the moment as upcoming")
+        void findsTheCallsThatOpenAfterTheMomentAsUpcoming() {
+            // given
+            insertAll();
+
+            // when
+            List<FundingCall> upcoming = fundingCalls.findWithStatusAt(FundingCallStatus.UPCOMING, NOW);
+
+            // then
+            assertThat(upcoming).extracting(FundingCall::id).containsExactly(openingLater.id());
+        }
+
+        @Test
+        @DisplayName("finds the calls open from their opening instant until just before their closing one")
+        void findsTheCallsOpenFromTheirOpeningInstantUntilJustBeforeTheirClosingOne() {
+            // given
+            insertAll();
+
+            // when
+            List<FundingCall> open = fundingCalls.findWithStatusAt(FundingCallStatus.OPEN, NOW);
+
+            // then
+            assertThat(open).extracting(FundingCall::id).containsExactly(openingNow.id());
+        }
+
+        @Test
+        @DisplayName("finds the calls closed from their closing instant on")
+        void findsTheCallsClosedFromTheirClosingInstantOn() {
+            // given
+            insertAll();
+
+            // when
+            List<FundingCall> closed = fundingCalls.findWithStatusAt(FundingCallStatus.CLOSED, NOW);
+
+            // then
+            assertThat(closed).extracting(FundingCall::id).containsExactly(closingNow.id());
+        }
+
+        private void insertAll() {
+            insert(openingNow);
+            insert(closingNow);
+            insert(openingLater);
+        }
     }
 
     @Nested

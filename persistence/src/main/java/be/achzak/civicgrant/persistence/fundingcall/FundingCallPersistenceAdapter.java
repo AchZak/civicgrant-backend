@@ -7,6 +7,7 @@ import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import java.time.Instant;
@@ -31,10 +32,13 @@ class FundingCallPersistenceAdapter implements FundingCallRepository {
     }
 
     @Override
-    public List<FundingCall> findOpenAt(Instant moment) {
-        return fundingCalls.findOpenAt(moment).stream()
-                .map(FundingCallJpaMapper::toDomain)
-                .toList();
+    public List<FundingCall> findWithStatusAt(FundingCallStatus status, Instant moment) {
+        List<FundingCallJpaEntity> found = switch (status) {
+            case UPCOMING -> fundingCalls.findUpcomingAt(moment);
+            case OPEN -> fundingCalls.findOpenAt(moment);
+            case CLOSED -> fundingCalls.findClosedAt(moment);
+        };
+        return found.stream().map(FundingCallJpaMapper::toDomain).toList();
     }
 
     @Override

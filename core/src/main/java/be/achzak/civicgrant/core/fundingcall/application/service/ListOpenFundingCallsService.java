@@ -5,6 +5,7 @@ import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFunding
 import be.achzak.civicgrant.core.fundingcall.application.port.in.ListOpenFundingCallsUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
@@ -27,7 +28,7 @@ public class ListOpenFundingCallsService implements ListOpenFundingCallsUseCase 
     @Transactional(readOnly = true)
     public List<FundingCall> list(ListOpenFundingCallsQuery query) {
         query.actor().requireAnyRole(Role.APPLICANT, Role.ASSESSOR, Role.DECISION_MAKER, Role.PROGRAMME_MANAGER);
-        return fundingCalls.findOpenAt(clock.instant()).stream()
+        return fundingCalls.findWithStatusAt(FundingCallStatus.OPEN, clock.instant()).stream()
                 .sorted(CLOSING_SOONEST_FIRST)
                 .toList();
     }

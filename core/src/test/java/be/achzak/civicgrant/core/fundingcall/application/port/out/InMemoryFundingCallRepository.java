@@ -2,6 +2,7 @@ package be.achzak.civicgrant.core.fundingcall.application.port.out;
 
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,9 +25,9 @@ public final class InMemoryFundingCallRepository implements FundingCallRepositor
     }
 
     @Override
-    public List<FundingCall> findOpenAt(Instant moment) {
+    public List<FundingCall> findWithStatusAt(FundingCallStatus status, Instant moment) {
         return fundingCalls.values().stream()
-                .filter(fundingCall -> fundingCall.isOpenAt(moment))
+                .filter(fundingCall -> fundingCall.submissionPeriod().statusAt(moment) == status)
                 .toList();
     }
 
