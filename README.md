@@ -16,7 +16,7 @@ A programme manager opens a funding call, for example "Neighbourhood Projects 20
 1. An organisation creates an application in Dutch or French, attaches a PDF and submits it before the deadline.
 2. A civil servant checks eligibility, writes an assessment and proposes an amount.
 3. A decision maker approves or rejects. Every approval is taken from the call's budget.
-4. The applicant follows the status of their application and sees the outcome with its motivation.
+4. The applicant follows the status of their application and sees the outcome with its motivation. An e-mail tells them when the application is received and when a decision is available; the outcome itself is only shown after signing in.
 
 Applications are evaluated one by one as they come in (rolling evaluation). Good projects are funded until the budget runs out. It's a common model for smaller grants, and it keeps the project about the workflow: no scoring criteria, no ranking step, no bulk decisions.
 
@@ -59,7 +59,9 @@ civicgrant-backend/
 ├── api/               inbound adapter: OpenAPI contract, generated interfaces, REST controllers
 ├── persistence/       outbound adapter for PostgreSQL: JPA, Flyway migrations
 ├── blobstorage/       outbound adapter for Blob Storage: the supporting documents' files
+├── servicebus/        outbound adapter for Service Bus: publishes the applicant notifications
 ├── app/               Spring Boot application, configuration and wiring
+├── notifier/          a second Spring Boot application: reads the queue and e-mails the applicant
 └── infra/             Bicep templates for the Azure infrastructure
 ```
 
@@ -75,19 +77,25 @@ flowchart LR
         end
         persistence["persistence<br/>JPA, Flyway"]
         blobstorage["blobstorage<br/>Blob Storage client"]
+        servicebus["servicebus<br/>Service Bus client"]
         api -->|"calls a use case"| application
-        persistence -->|"implements outbound ports"| application
+        persistence -->|"implements outbound ports,<br/>the outbox included"| application
         blobstorage -->|"implements DocumentStorage"| application
+        servicebus -->|"implements NotificationPublisher"| application
     end
     persistence --> db[("PostgreSQL")]
     blobstorage --> blob[("Blob Storage")]
+    servicebus --> queue[["Service Bus queue"]]
+    queue -->|"message contract:<br/>asyncapi.yaml"| notifier["notifier<br/>second Spring Boot application"]
+    notifier -->|"looks up the address"| msgraph["Microsoft Graph"]
+    notifier -->|"sends"| email["Communication Services<br/>Email"]
 ```
 
-Each adapter depends on `core`, never on another adapter, and brings only its own technology: `persistence` has no Azure Storage client, `blobstorage` no JPA. `app` puts everything together. Inside `core`, each aggregate has a domain layer (the aggregate, its rules and events) and an application layer (the use cases, the ports and the services that run them), and the domain never depends on the application. ArchUnit tests fail the build when code crosses one of these boundaries or breaks one of the hexagon's conventions, such as a controller calling anything but a use case.
+Each adapter depends on `core`, never on another adapter, and brings only its own technology: `persistence` has no Azure Storage client, `blobstorage` no JPA. `app` puts everything together. The `notifier` shares no code with the rest: its only link to the API is the message on the queue. Inside `core`, each aggregate has a domain layer (the aggregate, its rules and events) and an application layer (the use cases, the ports and the services that run them), and the domain never depends on the application. ArchUnit tests fail the build when code crosses one of these boundaries or breaks one of the hexagon's conventions, such as a controller calling anything but a use case.
 
-The API is contract-first: `api/src/main/openapi/openapi.yaml` is written by hand and is the single source of truth. It follows Belgif, the REST guidelines shared by Belgian public institutions, including their problem format for error responses. The Spring interfaces and the frontend's TypeScript types are generated from it, and the pipeline lints it with Redocly on every change. Each version of the contract is tagged `api-v` plus its `info.version`, such as `api-v0.2.0`, and never moved afterwards: the frontend generates its types from one of those tags, so it moves to a new contract on purpose, in a pull request of its own. The application serves the API only, not its documentation.
+The API is contract-first: `api/src/main/openapi/openapi.yaml` is written by hand and is the single source of truth. It follows Belgif, the REST guidelines shared by Belgian public institutions, including their problem format for error responses. The Spring interfaces and the frontend's TypeScript types are generated from it, and the pipeline lints it with Redocly on every change. Each version of the contract is tagged `api-v` plus its `info.version`, such as `api-v0.2.0`, and never moved afterwards: the frontend generates its types from one of those tags, so it moves to a new contract on purpose, in a pull request of its own. The application serves the API only, not its documentation. The message the API puts on the queue has its own hand-written contract next to it, `asyncapi.yaml`, linted the same way, and the tests on both sides of the queue check its example.
 
-**Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, JSpecify with NullAway
+**Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, Azure Service Bus, JSpecify with NullAway
 **Frontend:** Angular 22 with signals and PrimeNG, in Dutch and French, in its own repository
 **Testing:** JUnit, Testcontainers, ArchUnit, Playwright
 
@@ -107,17 +115,19 @@ If you only have a few minutes, these files show how the pieces fit:
 
 | Service | Used for |
 |---|---|
-| Container Registry | The application image, shared by all environments |
-| Container Apps | Hosting the backend |
+| Container Registry | The API and notifier images, shared by all environments |
+| Container Apps | Hosting the API, and the notifier, which scales from zero when a message waits |
 | Static Web Apps | Hosting the Angular frontend |
 | Database for PostgreSQL (Flexible Server) | Application data |
 | Blob Storage | Uploaded PDFs, in a private container |
+| Service Bus | The queue between the API and the notifier, Basic tier |
+| Communication Services | Sending the applicant's e-mails, from an Azure-managed domain |
 | Entra ID | Staff authentication and app roles |
-| Managed Identity | Passwordless access to PostgreSQL and Blob Storage |
+| Managed Identity | Passwordless access to PostgreSQL, Blob Storage, Service Bus and Communication Services |
 | Key Vault | The few secrets that can't be avoided |
 | Application Insights | Logs, metrics and request tracing |
 | Azure Policy | Refusing any resource that breaks the project's security and region rules |
-| Azure Monitor | An email alert on server errors and a monitoring workbook per environment |
+| Azure Monitor | Email alerts on server errors and on dead-lettered notifications, and a monitoring workbook per environment |
 
 ```mermaid
 flowchart LR
@@ -127,8 +137,15 @@ flowchart LR
     aca -->|"managed identity"| pg[("PostgreSQL<br/>Flexible Server")]
     aca -->|"managed identity"| blob[("Blob Storage")]
     aca -->|"managed identity"| appi["Application Insights"]
-    acr["Container Registry"] -->|"image"| aca
-    gha["GitHub Actions"] -->|"pushes the image"| acr
+    aca -->|"managed identity"| sb[["Service Bus<br/>queue"]]
+    sb -->|"scales from zero"| notifier["Container Apps<br/>notifier"]
+    notifier -->|"managed identity:<br/>the applicant's address"| entra
+    notifier -->|"managed identity"| acs["Communication Services<br/>Email"]
+    notifier -->|"managed identity"| appi
+    acs -->|"e-mail"| mailbox["Applicant's mailbox"]
+    acr["Container Registry"] -->|"images"| aca
+    acr -->|"images"| notifier
+    gha["GitHub Actions"] -->|"pushes the images"| acr
     gha -->|"deploys a Deployment Stack"| aca
 ```
 
@@ -160,13 +177,15 @@ The choices that shape the code and the Azure setup most.
 
 **The audit trail is built from domain events, and holds no free text.** Every state change records an event, and a listener writes its audit entry in the same transaction as the change, so there's never a change without its history, nor history of a change that was rolled back. Entries hold ids, codes and amounts, never what people typed: audit rows are append-only, so personal data written there could never be erased on request, as the GDPR requires.
 
+**Notifications leave through an outbox, written in the same transaction as the change.** When an application is submitted, approved or rejected, a listener writes an outbox row next to the audit entry, in the transaction that makes the change. Only after the commit does a relay put it on a Service Bus queue, and a sweep every minute picks up whatever a crash left behind. So no e-mail goes out for a change that was rolled back, and none is lost when Service Bus can't be reached for a while. Delivery is at least once: the row's id travels as the message id and reaches Communication Services as the send's operation id, which it refuses to use twice, so a message delivered twice never e-mails the applicant twice. Spring Modulith's event publication registry does the same job, but it's another dependency and it stores every domain event whole, serialized; the outbox holds only what the message needs, and the pattern stays visible in one table, a listener and a relay. The e-mail only says that something happened and links to the portal, never the outcome or the amount, and the address is looked up in Entra when the e-mail is sent, never stored.
+
 **The budget can't be overspent, even by two decision makers at once.** A funding call keeps the amount already committed, and it has a version. An approval checks the application's own rules first and only then takes the grant from what's left, and both are saved in one transaction. When two approvals read the call at the same moment, the second one finds the version changed when it saves, answers 409 `concurrentUpdate` and changes nothing. Locking the call's row would also work, but every other decision on that call would then have to wait.
 
 **Coverage is a rule per layer, not a percentage.** Each module is measured by its own tests only, and the build fails when a rule breaks, naming the class. In the domain, every branch must be covered by the domain's own tests: a branch is a decision, and every decision is a business rule. Lines don't count, so an accessor needs no test. Adapters and wiring have a simpler rule: no class without a test of its own module, a slice test for a controller, a test against PostgreSQL for a repository. The application layer has no rule of its own, because the test of every use case's roles and the wiring tests already prove it. A target such as 80% rewards tests written for the number; these rules only fail when something is really untested.
 
-**Each environment has two identities, each allowed one job.** A deploy identity, trusted only by GitHub jobs running in that environment, may deploy into the environment's resource group and nowhere else. An app identity runs the application and may pull images from one repository only. Both, like the other shared resources, are deployed by hand by an Owner, so a compromised pipeline can't give itself more rights.
+**Each environment has three identities, each allowed one job.** A deploy identity, trusted only by GitHub jobs running in that environment, may deploy into the environment's resource group and nowhere else. An app identity runs the API and may pull images from one repository only. A notifier identity runs the notifier: it may pull its own image, receive from its queue, read a user's e-mail address and send e-mail, nothing more. Both, like the other shared resources, are deployed by hand by an Owner, so a compromised pipeline can't give itself more rights.
 
-**Azure refuses what breaks the project's rules, through Azure Policy.** The templates keep resources in the two chosen regions, storage without shared keys or public access, the registry without an admin user or anonymous pull, Container Apps on HTTPS with a managed identity, and monitoring that only accepts data sent with an Entra sign-in. A template can't stop a change made from the CLI or the portal, so one Azure Policy initiative, built from Microsoft's own definitions and assigned to each CivicGrant resource group, refuses anything that breaks these rules, wherever the request comes from. One exemption, written in the templates like the rules, lets the frontend's Static Web App sit in East US 2: Static Web Apps aren't offered in either region, and it only holds static files. A resource without the project's tags inherits them from its resource group. Azure Policy costs nothing for Azure resources.
+**Azure refuses what breaks the project's rules, through Azure Policy.** The templates keep resources in the two chosen regions, storage without shared keys or public access, the registry without an admin user or anonymous pull, Container Apps on HTTPS with a managed identity, and monitoring, Service Bus and Communication Services that only accept an Entra sign-in. A template can't stop a change made from the CLI or the portal, so one Azure Policy initiative, built from Microsoft's own definitions and assigned to each CivicGrant resource group, refuses anything that breaks these rules, wherever the request comes from. One exemption, written in the templates like the rules, lets the frontend's Static Web App sit in East US 2: Static Web Apps aren't offered in either region, and it only holds static files. A resource without the project's tags inherits them from its resource group. Azure Policy costs nothing for Azure resources.
 
 ## Running it locally
 
@@ -197,6 +216,7 @@ The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps 
 - [x] Staff sign-in with Microsoft Entra ID: app registration, app roles and token validation
 - [x] Azure Policy guardrails on every CivicGrant resource group
 - [x] Observability: JSON logs with trace ids, business metrics, an alert on server errors and a monitoring workbook
+- [x] E-mail notifications to applicants: outbox, Service Bus and a notifier that scales from zero
 - [ ] Acceptance and production
 
 ## Out of scope
@@ -207,4 +227,3 @@ Things a real system would need, left out to keep the project finishable:
 - Private networking (VNet integration, private endpoints) and API Management.
 - Payments of approved grants.
 - Appeals against a decision.
-- Notifications, by email or in the application. Applicants follow the status of their application in the portal.
