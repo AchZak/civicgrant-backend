@@ -23,6 +23,7 @@
         <module>api</module>
         <module>persistence</module>
         <module>blobstorage</module>
+        <module>servicebus</module>
         <module>app</module>
     </modules>
 
@@ -69,6 +70,11 @@
             <dependency>
                 <groupId>be.achzak</groupId>
                 <artifactId>civicgrant-blobstorage</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.achzak</groupId>
+                <artifactId>civicgrant-servicebus</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

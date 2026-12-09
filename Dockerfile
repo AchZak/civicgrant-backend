@@ -10,6 +10,7 @@ COPY core core
 COPY api api
 COPY persistence persistence
 COPY blobstorage blobstorage
+COPY servicebus servicebus
 COPY app app
 
 # The tests already ran in CI's Verify job.

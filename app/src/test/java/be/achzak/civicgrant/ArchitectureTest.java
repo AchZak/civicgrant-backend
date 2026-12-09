@@ -43,7 +43,8 @@ class ArchitectureTest {
     private static final String SERVICES = "..civicgrant.core.*.application.service..";
     private static final String PERSISTENCE = "..civicgrant.persistence..";
     private static final String BLOB_STORAGE = "..civicgrant.blobstorage..";
-    private static final Set<String> ADAPTERS = Set.of("api", "persistence", "blobstorage");
+    private static final String SERVICE_BUS = "..civicgrant.servicebus..";
+    private static final Set<String> ADAPTERS = Set.of("api", "persistence", "blobstorage", "servicebus");
 
     @ArchTest
     static final ArchRule the_domain_depends_only_on_the_jdk_and_jspecify = classes()
@@ -206,7 +207,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule outbound_adapters_reach_the_core_through_outbound_ports_only = noClasses()
             .that()
-            .resideInAnyPackage(PERSISTENCE, BLOB_STORAGE)
+            .resideInAnyPackage(PERSISTENCE, BLOB_STORAGE, SERVICE_BUS)
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage(SERVICES, INBOUND_PORTS);
@@ -214,7 +215,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule outbound_adapter_classes_are_package_private = classes()
             .that()
-            .resideInAnyPackage(PERSISTENCE, BLOB_STORAGE)
+            .resideInAnyPackage(PERSISTENCE, BLOB_STORAGE, SERVICE_BUS)
             .and()
             .areNotAnnotatedWith(StaticMetamodel.class)
             .should()
@@ -241,6 +242,14 @@ class ArchitectureTest {
             .should()
             .dependOnClassesThat()
             .resideInAPackage("com.azure.storage..");
+
+    @ArchTest
+    static final ArchRule only_servicebus_uses_the_azure_messaging_client = noClasses()
+            .that()
+            .resideOutsideOfPackage(SERVICE_BUS)
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("com.azure.messaging..");
 
     @ArchTest
     static final ArchRule only_the_application_class_lives_in_the_root_package = classes()

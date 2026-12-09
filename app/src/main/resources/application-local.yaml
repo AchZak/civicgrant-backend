@@ -22,3 +22,7 @@ civicgrant:
   documents:
     connection-string: UseDevelopmentStorage=true
     container: documents-local
+  # The Service Bus emulator from compose.yaml. SAS_KEY_VALUE is its documented placeholder, not a key.
+  notifications:
+    connection-string: Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;
+    queue: applicant-notifications
