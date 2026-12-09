@@ -14,7 +14,7 @@ param queues array
 param maxDeliveryCount int = 10
 
 var dataSenderRoleId = '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39'
-var dataOwnerRoleId = '090c5cfd-751d-490a-894a-3ce6f1109419'
+var dataReceiverRoleId = '4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0'
 var readerRoleId = 'acdd72a7-3385-48ef-bd42-f606fba81ae7'
 
 resource namespace 'Microsoft.ServiceBus/namespaces@2026-01-01' = {
@@ -56,14 +56,13 @@ resource senderRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-
   }
 ]
 
-// Not Data Receiver: the KEDA scaler, which runs as this identity, reads the queue's length
-// through the management API, and only Data Owner allows that.
+// The KEDA scaler runs as this identity: Data Receiver's queues/read lets it read the queue's length.
 resource receiverRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
   for (queue, i) in queues: {
-    name: guid(queueResources[i].id, queue.receiverIdentityId, dataOwnerRoleId)
+    name: guid(queueResources[i].id, queue.receiverIdentityId, dataReceiverRoleId)
     scope: queueResources[i]
     properties: {
-      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', dataOwnerRoleId)
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', dataReceiverRoleId)
       principalId: queue.receiverPrincipalId
       principalType: 'ServicePrincipal'
       description: 'Receive from one queue and read its length.'
