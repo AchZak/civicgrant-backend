@@ -5,6 +5,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationE
 import be.achzak.civicgrant.core.notification.application.port.out.NotificationOutbox;
 import be.achzak.civicgrant.core.notification.domain.ApplicantNotification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -15,10 +16,16 @@ class ApplicantNotificationListener {
 
     private final GrantApplicationRepository applications;
     private final NotificationOutbox outbox;
+    private final ApplicationEventPublisher relayTrigger;
 
     @EventListener
     void on(GrantApplicationEvent event) {
         ApplicantNotification.from(event, applications.getById(event.applicationId()))
-                .ifPresent(outbox::add);
+                .ifPresent(this::queue);
+    }
+
+    private void queue(ApplicantNotification notification) {
+        outbox.add(notification);
+        relayTrigger.publishEvent(notification);
     }
 }

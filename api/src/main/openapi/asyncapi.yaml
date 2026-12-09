@@ -1,0 +1,117 @@
+asyncapi: 3.0.0
+info:
+  title: CivicGrant notifications
+  version: 0.1.0
+  description: |
+    What the CivicGrant API tells the notifier, which e-mails the applicant. This file
+    is the source of truth for the message: the API's Service Bus adapter and the
+    notifier both test against its example.
+
+    Delivery is at least once. The Service Bus message id is the notification's id (a
+    UUID) and never changes for the same notification, so a receiver deduplicates on
+    it. The message never carries the decision itself: the applicant signs in to read it.
+
+defaultContentType: application/json
+
+channels:
+  applicantNotifications:
+    address: applicant-notifications
+    title: Applicant notifications
+    description: The Azure Service Bus queue of an environment, one message per notification.
+    messages:
+      applicantNotification:
+        $ref: '#/components/messages/ApplicantNotification'
+
+operations:
+  sendApplicantNotification:
+    action: send
+    title: Send an applicant notification
+    description: |
+      Sent after the change it reports is committed, or by the next sweep (every minute)
+      when that send failed.
+    channel:
+      $ref: '#/channels/applicantNotifications'
+    security:
+      - $ref: '#/components/securitySchemes/entraId'
+    messages:
+      - $ref: '#/channels/applicantNotifications/messages/applicantNotification'
+
+components:
+  securitySchemes:
+    entraId:
+      type: oauth2
+      description: |
+        A Microsoft Entra ID token for Service Bus, got through the sender's or receiver's
+        managed identity; its Azure role on the queue decides whether it may send or
+        receive. Shared access keys are switched off on Azure.
+      flows:
+        clientCredentials:
+          tokenUrl: https://login.microsoftonline.com/4ea66288-ed96-43a0-b1f9-08ac9b6b6aa4/oauth2/v2.0/token
+          availableScopes:
+            https://servicebus.azure.net/.default: Service Bus, limited by the identity's role on the queue.
+
+  messages:
+    ApplicantNotification:
+      name: ApplicantNotification
+      title: Applicant notification
+      summary: Something the applicant should hear about by e-mail.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ApplicantNotification'
+      examples:
+        - name: decisionAvailable
+          summary: A decision was taken on a French application.
+          payload:
+            kind: DECISION_AVAILABLE
+            applicationId: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+            applicationReference: CG-2026-000042
+            applicantOid: 5d7e1c2a-3b4f-4e6d-9a8b-0c1d2e3f4a5b
+            language: FR
+            occurredAt: '2026-12-08T09:30:00Z'
+
+  schemas:
+    ApplicantNotification:
+      type: object
+      description: One notification to one applicant about one of their applications.
+      additionalProperties: false
+      required:
+        - kind
+        - applicationId
+        - applicationReference
+        - applicantOid
+        - language
+        - occurredAt
+      properties:
+        kind:
+          type: string
+          description: |
+            APPLICATION_RECEIVED when the applicant submitted, DECISION_AVAILABLE when the
+            application was approved or rejected (which one is not said).
+          enum:
+            - APPLICATION_RECEIVED
+            - DECISION_AVAILABLE
+        applicationId:
+          type: string
+          format: uuid
+          description: The application, for the link to it in the frontend.
+        applicationReference:
+          type: string
+          description: The reference the applicant sees, such as CG-2026-000042.
+          pattern: '^CG-\d{4}-\d{6}$'
+        applicantOid:
+          type: string
+          description: |
+            The applicant's Microsoft Entra object id. The notifier reads the address from
+            Microsoft Graph when it sends: the message holds no address.
+          minLength: 1
+          maxLength: 64
+        language:
+          type: string
+          description: The application's language, which the e-mail is written in.
+          enum:
+            - NL
+            - FR
+        occurredAt:
+          type: string
+          format: date-time
+          description: When the submission or decision happened, in UTC.

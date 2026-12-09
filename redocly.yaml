@@ -4,6 +4,8 @@ extends:
 apis:
   civicgrant:
     root: api/src/main/openapi/openapi.yaml
+  civicgrant-notifications:
+    root: api/src/main/openapi/asyncapi.yaml
 
 rules:
   info-license: off
