@@ -10,11 +10,8 @@ param location string
 @description('Tags applied to both resources.')
 param tags object
 
-@description('Resource id of the identity that sends telemetry. Seeds the role assignment name.')
-param publisherIdentityId string
-
-@description('Object id of the identity that sends telemetry.')
-param publisherPrincipalId string
+@description('The identities that send telemetry: resource id (identityId, seeds the role assignment name) and object id (principalId).')
+param publishers array
 
 // A string because Bicep has no decimals. At the cap, ingestion stops until the next day.
 @description('Daily ingestion cap in GB, written as a decimal string.')
@@ -59,15 +56,17 @@ resource applicationInsights 'Microsoft.Insights/components@2020-02-02' = {
   }
 }
 
-resource publisherRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(applicationInsights.id, publisherIdentityId, metricsPublisherRoleId)
-  scope: applicationInsights
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', metricsPublisherRoleId)
-    principalId: publisherPrincipalId
-    principalType: 'ServicePrincipal'
+resource publisherRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for publisher in publishers: {
+    name: guid(applicationInsights.id, publisher.identityId, metricsPublisherRoleId)
+    scope: applicationInsights
+    properties: {
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', metricsPublisherRoleId)
+      principalId: publisher.principalId
+      principalType: 'ServicePrincipal'
+    }
   }
-}
+]
 
 output workspaceId string = workspace.id
 output applicationInsightsId string = applicationInsights.id

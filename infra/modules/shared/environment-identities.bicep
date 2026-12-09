@@ -7,6 +7,9 @@ param deployIdentityName string
 @description('Name of the identity the application runs with.')
 param appIdentityName string
 
+@description('Name of the identity the notifier runs with.')
+param notifierIdentityName string
+
 @description('Name of the identity the frontend\'s workflow deploys the Static Web App with.')
 param frontendDeployIdentityName string
 
@@ -28,6 +31,9 @@ param registryName string
 @description('Repository in the registry the app may pull from.')
 param imageRepository string
 
+@description('Repository in the registry the notifier may pull from.')
+param notifierImageRepository string
+
 @description('Name of the shared action group the environment\'s alert rules notify.')
 param alertActionGroupName string
 
@@ -35,8 +41,9 @@ var repositoryReaderRoleId = 'b93aa761-3e63-49ed-ac28-beffa264f7ac'
 var managedIdentityOperatorRoleId = 'f1a07417-d97a-45cb-824c-7a7467783830'
 var readerRoleId = 'acdd72a7-3385-48ef-bd42-f606fba81ae7'
 
-// Any read must target imageRepository. The role allows nothing else.
-var repositoryCondition = '((!(ActionMatches{\'Microsoft.ContainerRegistry/registries/repositories/content/read\'}) AND !(ActionMatches{\'Microsoft.ContainerRegistry/registries/repositories/metadata/read\'})) OR (@Request[Microsoft.ContainerRegistry/registries/repositories:name] StringEqualsIgnoreCase \'${imageRepository}\'))'
+// Any read must target the given repository. The role allows nothing else.
+func repositoryCondition(repository string) string =>
+  '((!(ActionMatches{\'Microsoft.ContainerRegistry/registries/repositories/content/read\'}) AND !(ActionMatches{\'Microsoft.ContainerRegistry/registries/repositories/metadata/read\'})) OR (@Request[Microsoft.ContainerRegistry/registries/repositories:name] StringEqualsIgnoreCase \'${repository}\'))'
 
 resource deployIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
   name: deployIdentityName
@@ -101,7 +108,7 @@ resource appPullRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', repositoryReaderRoleId)
     principalId: appIdentity.properties.principalId
     principalType: 'ServicePrincipal'
-    condition: repositoryCondition
+    condition: repositoryCondition(imageRepository)
     conditionVersion: '2.0'
     description: 'Pull ${imageRepository} images only.'
   }
@@ -110,6 +117,38 @@ resource appPullRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-
 resource deployAssignsAppIdentity 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(appIdentity.id, deployIdentity.id, managedIdentityOperatorRoleId)
   scope: appIdentity
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', managedIdentityOperatorRoleId)
+    principalId: deployIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource notifierIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: notifierIdentityName
+  location: location
+  tags: tags
+  properties: {
+    isolationScope: 'None'
+  }
+}
+
+resource notifierPullRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, notifierIdentity.id, repositoryReaderRoleId)
+  scope: registry
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', repositoryReaderRoleId)
+    principalId: notifierIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    condition: repositoryCondition(notifierImageRepository)
+    conditionVersion: '2.0'
+    description: 'Pull ${notifierImageRepository} images only.'
+  }
+}
+
+resource deployAssignsNotifierIdentity 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(notifierIdentity.id, deployIdentity.id, managedIdentityOperatorRoleId)
+  scope: notifierIdentity
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', managedIdentityOperatorRoleId)
     principalId: deployIdentity.properties.principalId
@@ -139,3 +178,6 @@ output frontendDeployClientId string = frontendDeployIdentity.properties.clientI
 output appClientId string = appIdentity.properties.clientId
 output appPrincipalId string = appIdentity.properties.principalId
 output appIdentityId string = appIdentity.id
+output notifierClientId string = notifierIdentity.properties.clientId
+output notifierPrincipalId string = notifierIdentity.properties.principalId
+output notifierIdentityId string = notifierIdentity.id

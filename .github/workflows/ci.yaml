@@ -156,9 +156,15 @@ jobs:
       POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
       DOCUMENTS_ENDPOINT: ${{ vars.DOCUMENTS_ENDPOINT }}
       ALERT_ACTION_GROUP_ID: ${{ vars.ALERT_ACTION_GROUP_ID }}
+      SERVICE_BUS_NAMESPACE_ID: ${{ vars.SERVICE_BUS_NAMESPACE_ID }}
       APP_IDENTITY_ID: ${{ vars.APP_IDENTITY_ID }}
       APP_IDENTITY_CLIENT_ID: ${{ vars.APP_IDENTITY_CLIENT_ID }}
       APP_IDENTITY_PRINCIPAL_ID: ${{ vars.APP_IDENTITY_PRINCIPAL_ID }}
+      NOTIFIER_IDENTITY_ID: ${{ vars.NOTIFIER_IDENTITY_ID }}
+      NOTIFIER_IDENTITY_CLIENT_ID: ${{ vars.NOTIFIER_IDENTITY_CLIENT_ID }}
+      NOTIFIER_IDENTITY_PRINCIPAL_ID: ${{ vars.NOTIFIER_IDENTITY_PRINCIPAL_ID }}
+      EMAIL_ENDPOINT: ${{ vars.EMAIL_ENDPOINT }}
+      EMAIL_SENDER_ADDRESS: ${{ vars.EMAIL_SENDER_ADDRESS }}
       API_CLIENT_ID: ${{ vars.API_CLIENT_ID }}
     steps:
       # A missing variable is otherwise empty, or for AZURE_CLIENT_ID the repository's,
@@ -166,8 +172,10 @@ jobs:
       - name: Check variables
         run: |
           missing=0
-          for name in REGISTRY_LOGIN_SERVER POSTGRES_HOST DOCUMENTS_ENDPOINT ALERT_ACTION_GROUP_ID \
-              APP_IDENTITY_ID APP_IDENTITY_CLIENT_ID APP_IDENTITY_PRINCIPAL_ID API_CLIENT_ID; do
+          for name in REGISTRY_LOGIN_SERVER POSTGRES_HOST DOCUMENTS_ENDPOINT ALERT_ACTION_GROUP_ID SERVICE_BUS_NAMESPACE_ID \
+              APP_IDENTITY_ID APP_IDENTITY_CLIENT_ID APP_IDENTITY_PRINCIPAL_ID \
+              NOTIFIER_IDENTITY_ID NOTIFIER_IDENTITY_CLIENT_ID NOTIFIER_IDENTITY_PRINCIPAL_ID \
+              EMAIL_ENDPOINT EMAIL_SENDER_ADDRESS API_CLIENT_ID; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Variable $name is empty. Set it on the repository or on the GitHub Environment."
               missing=1

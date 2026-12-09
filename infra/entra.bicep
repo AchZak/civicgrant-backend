@@ -36,6 +36,22 @@ module spas 'modules/entra/spa-registration.bicep' = [
   }
 ]
 
+// Created by shared.bicep, which must be deployed first.
+resource notifierIdentities 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = [
+  for environment in environments: {
+    name: 'id-civicgrant-notifier-${environment.name}'
+  }
+]
+
+module notifierGraphAccess 'modules/entra/notifier-graph-access.bicep' = [
+  for (environment, i) in environments: {
+    name: 'notifier-graph-access-${environment.name}'
+    params: {
+      notifierPrincipalId: notifierIdentities[i].properties.principalId
+    }
+  }
+]
+
 output apis array = [
   for (environment, i) in environments: {
     name: environment.name

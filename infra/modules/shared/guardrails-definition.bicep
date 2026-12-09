@@ -77,6 +77,18 @@ var denyRules = [
     version: '1.*.*'
     parameters: {}
   }
+  {
+    referenceId: 'serviceBusEntraOnly'
+    definitionId: 'cfb11c26-f069-4c14-8e36-56c394dae5af'
+    version: '1.*.*'
+    parameters: {}
+  }
+  {
+    referenceId: 'communicationServicesEntraOnly'
+    definitionId: 'fc264132-db9c-4302-bb7d-3994c36461fe'
+    version: '1.*.*'
+    parameters: {}
+  }
 ]
 
 // For resources Azure creates on its own, like Application Insights' Smart Detection action group.
@@ -87,9 +99,9 @@ resource guardrails 'Microsoft.Authorization/policySetDefinitions@2026-07-01' = 
   name: 'civicgrant-guardrails'
   properties: {
     displayName: 'CivicGrant guardrails'
-    description: 'The rules every CivicGrant resource follows: EU regions, no keys or public access, HTTPS only, Entra-only telemetry, and the project tags.'
+    description: 'The rules every CivicGrant resource follows: EU regions, no keys or public access, HTTPS only, Entra-only telemetry, messaging and e-mail, and the project tags.'
     policyType: 'Custom'
-    version: '1.0.0'
+    version: '1.1.0'
     metadata: {
       category: 'CivicGrant'
     }

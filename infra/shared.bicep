@@ -48,6 +48,7 @@ var tags = {
 }
 
 var imageRepository = 'civicgrant'
+var notifierImageRepository = 'civicgrant-notifier'
 
 var appIdentityIds = [
   for environmentName in environmentNames: resourceId(subscription().subscriptionId, resourceGroup.name, 'Microsoft.ManagedIdentity/userAssignedIdentities', 'id-civicgrant-app-${environmentName}')
@@ -146,6 +147,8 @@ module environments 'modules/shared/environment-foundations.bicep' = [
       frontendLocation: frontendLocation
       registryName: registry.outputs.name
       imageRepository: imageRepository
+      notifierImageRepository: notifierImageRepository
+      emailSenderRoleId: emailSenderRole.id
       guardrailsId: guardrails.outputs.id
       guardrailsEnforcementMode: guardrailsEnforcementMode
       alertActionGroupName: alertActionGroup.outputs.name
@@ -169,6 +172,49 @@ module documentsStorage 'modules/shared/documents-storage.bicep' = {
   }
 }
 
+module serviceBus 'modules/shared/service-bus.bicep' = {
+  scope: resourceGroup
+  params: {
+    name: 'sbns-civicgrant-${uniqueString(subscription().subscriptionId, postgresLocation)}'
+    location: postgresLocation
+    tags: tags
+    queues: [
+      for (environmentName, i) in environmentNames: {
+        name: 'applicant-notifications-${environmentName}'
+        senderIdentityId: appIdentityIds[i]
+        senderPrincipalId: environments[i].outputs.appPrincipalId
+        receiverIdentityId: environments[i].outputs.notifierIdentityId
+        receiverPrincipalId: environments[i].outputs.notifierPrincipalId
+        deployIdentityId: environments[i].outputs.deployIdentityId
+        deployPrincipalId: environments[i].outputs.deployPrincipalId
+      }
+    ]
+  }
+}
+
+// Microsoft has no built-in role for sending e-mail with Entra ID; its SMTP guide lists these actions.
+resource emailSenderRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: guid(subscription().id, 'civicgrant-email-sender')
+  properties: {
+    roleName: 'CivicGrant Email Sender'
+    description: 'Send e-mail through a Communication Services resource with Microsoft Entra ID.'
+    type: 'CustomRole'
+    permissions: [
+      {
+        actions: [
+          'Microsoft.Communication/CommunicationServices/Read'
+          'Microsoft.Communication/CommunicationServices/Write'
+          'Microsoft.Communication/EmailServices/write'
+        ]
+        notActions: []
+      }
+    ]
+    assignableScopes: [
+      subscription().id
+    ]
+  }
+}
+
 module alertActionGroup 'modules/shared/action-group.bicep' = {
   scope: resourceGroup
   params: {
@@ -188,6 +234,7 @@ output postgresServerName string = postgres.outputs.name
 output postgresHost string = postgres.outputs.host
 output documentsEndpoint string = documentsStorage.outputs.blobEndpoint
 output alertActionGroupId string = alertActionGroup.outputs.id
+output serviceBusNamespaceId string = serviceBus.outputs.id
 
 output environments array = [
   for (environmentName, i) in environmentNames: {
@@ -197,6 +244,11 @@ output environments array = [
     appClientId: environments[i].outputs.appClientId
     appPrincipalId: environments[i].outputs.appPrincipalId
     appIdentityId: environments[i].outputs.appIdentityId
+    notifierClientId: environments[i].outputs.notifierClientId
+    notifierPrincipalId: environments[i].outputs.notifierPrincipalId
+    notifierIdentityId: environments[i].outputs.notifierIdentityId
+    emailEndpoint: environments[i].outputs.emailEndpoint
+    emailSenderAddress: environments[i].outputs.emailSenderAddress
     frontendDeployClientId: environments[i].outputs.frontendDeployClientId
     frontendName: environments[i].outputs.frontendName
     frontendHostname: environments[i].outputs.frontendHostname

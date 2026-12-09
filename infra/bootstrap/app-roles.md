@@ -1,6 +1,6 @@
 # Bootstrap: app roles
 
-Gives a user one of the CivicGrant API's app roles (`APPLICANT`, `ASSESSOR`, `DECISION_MAKER`, `PROGRAMME_MANAGER`) in one environment. Without a role, Entra issues that user no token for the API at all: the API's service principal requires an assignment (`appRoleAssignmentRequired` in `infra/modules/entra/api-registration.bicep`).
+Gives a user one of the CivicGrant API's app roles (`APPLICANT`, `ASSESSOR`, `DECISION_MAKER`, `PROGRAMME_MANAGER`) in one environment, and an applicant the e-mail address notifications go to. Without a role, Entra issues that user no token for the API at all: the API's service principal requires an assignment (`appRoleAssignmentRequired` in `infra/modules/entra/api-registration.bicep`).
 
 Bicep declares the roles, not who holds them: assignments change far more often than the API, and would put user ids in this public repository. Assigning a group instead of each user would need Microsoft Entra ID P1, a paid licence, so users are assigned one by one, which Entra ID Free allows.
 
@@ -167,6 +167,42 @@ These were all hit on 18 November 2026.
 - **The full name, with the domain.** Without `@<domain>`, Microsoft takes it for a personal account and answers "That Microsoft account doesn't exist" (`AADSTS900561`).
 - **One user per run, signed out in between.** The browser remembers the last account and reuses it without asking.
 - **Your own terminal.** A terminal tab opened by a tool may not take your typing; run the commands in a window you opened yourself.
+
+## An applicant's e-mail address
+
+The notifier e-mails an applicant at the `mail` attribute of their Entra account, read from Microsoft Graph at send time and never stored. Entra ID Free gives no mailbox, so `mail` is empty until someone sets it, and an applicant without one gets no e-mail: the notifier dead-letters the message with reason `NoEmailAddress` and the dead-letter alert fires. Only applicants need it. Setting it needs User Administrator or Global Administrator, and Graph allows it for users without an Exchange licence.
+
+Use an address you own: the notifier really sends to it.
+
+```bash
+# Yourself here. For someone else: az ad user show --id <user principal name> --query id --output tsv
+user_id=$(az ad signed-in-user show --query id --output tsv | tr -d '\r')
+read -rp "E-mail address: " address
+
+az rest --method PATCH \
+  --uri "https://graph.microsoft.com/v1.0/users/$user_id" \
+  --headers "Content-Type=application/json" \
+  --body "{\"mail\":\"$address\"}"
+unset address
+
+az rest --method GET --uri "https://graph.microsoft.com/v1.0/users/$user_id?\$select=mail" --query mail --output tsv
+```
+
+## The notifier's access to Graph
+
+`entra.bicep` gives each environment's notifier identity Graph's application permission `User.ReadBasic.All`, which includes `mail`. After deploying it, check the assignment:
+
+```bash
+env=tst
+notifier_id=$(az identity show --resource-group rg-civicgrant-shared --name "id-civicgrant-notifier-$env" \
+  --query principalId --output tsv | tr -d '\r')
+
+az rest --method GET \
+  --uri "https://graph.microsoft.com/v1.0/servicePrincipals/$notifier_id/appRoleAssignments" \
+  --query "value[].{resource:resourceDisplayName, permission:appRoleId}" --output table
+```
+
+Expect one row: Microsoft Graph with `97235f07-e226-4f63-ace3-39588e11d3a1`.
 
 ## Removing a role
 

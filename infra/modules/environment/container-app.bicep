@@ -10,6 +10,15 @@ param tags object
 @description('Resource id of the Container Apps environment the app runs in.')
 param environmentId string
 
+@description('Name of the app\'s single container.')
+param containerName string
+
+@description('Accept HTTPS requests from the internet. Without it, port 8080 only answers the platform\'s probes.')
+param externalIngress bool = true
+
+@description('Rules that set the replica count, in the Container Apps scale rule format.')
+param scaleRules array
+
 @description('Full image name: <registry>/<repository>:<tag>.')
 param image string
 
@@ -56,12 +65,14 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = {
     configuration: {
       activeRevisionsMode: 'Single'
 
-      ingress: {
-        external: true
-        targetPort: appPort
-        transport: 'auto'
-        allowInsecure: false
-      }
+      ingress: externalIngress
+        ? {
+            external: true
+            targetPort: appPort
+            transport: 'auto'
+            allowInsecure: false
+          }
+        : null
 
       registries: [
         {
@@ -74,7 +85,7 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = {
     template: {
       containers: [
         {
-          name: 'civicgrant'
+          name: containerName
           image: image
           resources: {
             cpu: json(cpu)
@@ -122,21 +133,11 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = {
         minReplicas: minReplicas
         maxReplicas: maxReplicas
         cooldownPeriod: 300
-
-        rules: [
-          {
-            name: 'http-requests'
-            http: {
-              metadata: {
-                concurrentRequests: '10'
-              }
-            }
-          }
-        ]
+        rules: scaleRules
       }
     }
   }
 }
 
 output name string = containerApp.name
-output fqdn string = containerApp.properties.configuration.ingress.fqdn
+output fqdn string = containerApp.properties.configuration.?ingress.?fqdn ?? ''
