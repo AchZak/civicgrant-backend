@@ -11,27 +11,51 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-// Answers like the Email REST API: 202 with an Operation-Location on the send, then the operation's final status.
+// Answers like the Email REST API: 202 with an Operation-Location on the send, then the operation's status.
+// A refusing service answers the send with 400 and an error code, as it does for an Operation-Id already used.
 class FakeCommunicationServices implements HttpClient {
 
-    private final String finalStatus;
+    private final String operationStatus;
+    private final @Nullable String refusal;
     private final List<HttpRequest> sends = new CopyOnWriteArrayList<>();
+    private final List<HttpRequest> reads = new CopyOnWriteArrayList<>();
 
     FakeCommunicationServices(String finalStatus) {
-        this.finalStatus = finalStatus;
+        this(finalStatus, null);
+    }
+
+    private FakeCommunicationServices(String operationStatus, @Nullable String refusal) {
+        this.operationStatus = operationStatus;
+        this.refusal = refusal;
+    }
+
+    static FakeCommunicationServices refusing(String errorCode, String earlierOperationStatus) {
+        return new FakeCommunicationServices(earlierOperationStatus, errorCode);
     }
 
     List<HttpRequest> sends() {
         return sends;
     }
 
+    List<HttpRequest> reads() {
+        return reads;
+    }
+
     @Override
     public Mono<HttpResponse> send(HttpRequest request) {
         if (request.getHttpMethod() == HttpMethod.POST) {
             sends.add(request);
+            if (refusal != null) {
+                return Mono.just(new Response(
+                        request,
+                        400,
+                        new HttpHeaders(),
+                        "{\"error\":{\"code\":\"" + refusal + "\",\"message\":\"\"}}"));
+            }
             HttpHeaders headers = new HttpHeaders()
                     .set(
                             HttpHeaderName.fromString("Operation-Location"),
@@ -39,8 +63,9 @@ class FakeCommunicationServices implements HttpClient {
                     .set(HttpHeaderName.RETRY_AFTER, "0");
             return Mono.just(new Response(request, 202, headers, "{\"id\":\"op-1\",\"status\":\"Running\"}"));
         }
-        return Mono.just(
-                new Response(request, 200, new HttpHeaders(), "{\"id\":\"op-1\",\"status\":\"" + finalStatus + "\"}"));
+        reads.add(request);
+        return Mono.just(new Response(
+                request, 200, new HttpHeaders(), "{\"id\":\"op-1\",\"status\":\"" + operationStatus + "\"}"));
     }
 
     private static final class Response extends HttpResponse {
