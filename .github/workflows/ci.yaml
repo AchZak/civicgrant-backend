@@ -1,5 +1,6 @@
-# Pull requests and pushes to develop or main are verified and build the image.
-# Pushes also push it to the registry as civicgrant:<sha>, and develop deploys it to tst.
+# Pull requests and pushes to develop or main are verified and build both images.
+# Pushes also push them to the registry as civicgrant:<sha> and civicgrant-notifier:<sha>,
+# and develop deploys to tst.
 name: CI
 
 on:
@@ -96,20 +97,37 @@ jobs:
           # Reads the registry resource first, hence the identity's Reader role next to Repository Writer.
           az acr login --name "$ACR_NAME"
           login_server=$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)
-          echo "image=$login_server/civicgrant:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          {
+            echo "app-image=$login_server/civicgrant:$GITHUB_SHA"
+            echo "notifier-image=$login_server/civicgrant-notifier:$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
 
-      # On pull requests there's no tag and no push: this only proves the image builds.
-      - name: Build and push
+      # On pull requests there's no tag and no push: this only proves the images build.
+      # Each image keeps its own cache scope, or the second export would replace the first.
+      - name: Build and push API image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.registry.outputs.image }}
+          tags: ${{ steps.registry.outputs.app-image }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+
+      - name: Build and push notifier image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          build-args: MODULE=notifier
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.registry.outputs.notifier-image }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=notifier
+          cache-to: type=gha,scope=notifier,mode=max
 
   deploy-tst:
     name: Deploy to test
