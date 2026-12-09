@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: civicgrant-notifier
+
+# No ingress: the port only answers the Container Apps probes.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

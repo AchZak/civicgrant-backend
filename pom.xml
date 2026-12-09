@@ -25,6 +25,7 @@
         <module>blobstorage</module>
         <module>servicebus</module>
         <module>app</module>
+        <module>notifier</module>
     </modules>
 
     <properties>

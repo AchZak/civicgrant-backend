@@ -3,6 +3,9 @@
 FROM eclipse-temurin:25-jdk-noble AS build
 WORKDIR /workspace
 
+# app builds the API image; --build-arg MODULE=notifier builds the notifier's.
+ARG MODULE=app
+
 COPY --chmod=755 mvnw ./
 COPY .mvn .mvn
 COPY pom.xml ./
@@ -12,11 +15,12 @@ COPY persistence persistence
 COPY blobstorage blobstorage
 COPY servicebus servicebus
 COPY app app
+COPY notifier notifier
 
 # The tests already ran in CI's Verify job.
 RUN --mount=type=cache,target=/root/.m2 \
-    ./mvnw --batch-mode --no-transfer-progress package -DskipTests -pl app -am \
-    && cp app/target/civicgrant-app-*.jar application.jar \
+    ./mvnw --batch-mode --no-transfer-progress package -DskipTests -pl "$MODULE" -am \
+    && cp "$MODULE"/target/civicgrant-"$MODULE"-*.jar application.jar \
     && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 
