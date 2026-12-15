@@ -55,6 +55,8 @@ final class FundingCallApiMapper {
                 fundingCall.submissionPeriod().opensAt().atOffset(UTC),
                 fundingCall.submissionPeriod().closesAt().atOffset(UTC),
                 fundingCall.budget().capPerApplication().amount(),
+                fundingCall.budget().total().amount(),
+                fundingCall.budget().committed().amount(),
                 fundingCall.budget().remaining().amount());
     }
 

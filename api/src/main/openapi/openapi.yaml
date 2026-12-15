@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -871,9 +871,11 @@ components:
           example: Projets de quartier 2026
 
     FundingCall:
-      description: A time-boxed call for projects with a fixed budget
+      description: |
+        A time-boxed call for projects with a fixed budget. The committed budget is the
+        sum of the amounts granted so far; the remaining budget is the total minus it.
       type: object
-      required: [id, reference, title, opensAt, closesAt, maxAmountPerApplication, remainingBudget]
+      required: [id, reference, title, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
       properties:
         id:
           type: string
@@ -890,6 +892,10 @@ components:
           type: string
           format: date-time
         maxAmountPerApplication:
+          $ref: '#/components/schemas/Amount'
+        totalBudget:
+          $ref: '#/components/schemas/Amount'
+        committedBudget:
           $ref: '#/components/schemas/Amount'
         remainingBudget:
           $ref: '#/components/schemas/Amount'

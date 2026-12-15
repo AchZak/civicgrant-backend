@@ -181,7 +181,7 @@ class FundingCallControllerTest {
     class Listing {
 
         @Test
-        @DisplayName("returns the open funding calls with their dates and budget when no status is given")
+        @DisplayName("returns the open funding calls with their dates and budgets when no status is given")
         void returnsTheOpenFundingCallsWhenNoStatusIsGiven() {
             // given
             FundingCall fundingCall = fundingCall();
@@ -224,6 +224,18 @@ class FundingCallControllerTest {
                     .asNumber()
                     .satisfies(amount ->
                             assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("15000"));
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].totalBudget")
+                    .asNumber()
+                    .satisfies(amount ->
+                            assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("50000"));
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].committedBudget")
+                    .asNumber()
+                    .satisfies(amount ->
+                            assertThat(new BigDecimal(amount.toString())).isEqualByComparingTo("12500"));
             assertThat(result)
                     .bodyJson()
                     .extractingPath("$.items[0].remainingBudget")
