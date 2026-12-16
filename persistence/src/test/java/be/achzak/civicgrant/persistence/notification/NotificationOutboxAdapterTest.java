@@ -9,6 +9,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.notification.application.port.out.NotificationOutbox;
+import be.achzak.civicgrant.core.notification.application.published.PublishedNotification;
 import be.achzak.civicgrant.core.notification.domain.ApplicantNotification;
 import be.achzak.civicgrant.core.notification.domain.NotificationId;
 import be.achzak.civicgrant.core.notification.domain.NotificationKind;
@@ -128,6 +129,34 @@ class NotificationOutboxAdapterTest {
     }
 
     @Nested
+    @DisplayName("Finding what was published about an application")
+    class FindingPublished {
+
+        @Test
+        @DisplayName("gives back the kind and moment of the application's published notifications only")
+        void givesBackTheApplicationsPublishedNotificationsOnly() {
+            // given
+            ApplicationId application = ApplicationId.generate();
+            ApplicantNotification received = aNotificationAbout(application, NotificationKind.APPLICATION_RECEIVED);
+            ApplicantNotification decision = aNotificationAbout(application, NotificationKind.DECISION_AVAILABLE);
+            ApplicantNotification someoneElses = aNotificationAt(NOW);
+            outbox.add(received);
+            outbox.add(decision);
+            outbox.add(someoneElses);
+            Instant publishedAt = NOW.plus(Duration.ofSeconds(3));
+            outbox.markPublished(received.id(), publishedAt);
+            outbox.markPublished(someoneElses.id(), publishedAt);
+
+            // when
+            List<PublishedNotification> found = outbox.findPublishedAbout(application);
+
+            // then
+            assertThat(found)
+                    .containsExactly(new PublishedNotification(NotificationKind.APPLICATION_RECEIVED, publishedAt));
+        }
+    }
+
+    @Nested
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Holding what a relay claimed")
     class HoldingClaims {
@@ -173,6 +202,17 @@ class NotificationOutboxAdapterTest {
             // then
             assertThat(thrown).isInstanceOf(IllegalTransactionStateException.class);
         }
+    }
+
+    private static ApplicantNotification aNotificationAbout(ApplicationId application, NotificationKind kind) {
+        return new ApplicantNotification(
+                NotificationId.generate(),
+                kind,
+                application,
+                new ApplicationReference("CG-2026-000042"),
+                new UserId("applicant-1"),
+                Language.NL,
+                NOW);
     }
 
     private static ApplicantNotification aNotificationAt(Instant occurredAt) {

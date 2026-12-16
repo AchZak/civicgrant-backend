@@ -5,6 +5,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.notification.application.port.out.NotificationOutbox;
+import be.achzak.civicgrant.core.notification.application.published.PublishedNotification;
 import be.achzak.civicgrant.core.notification.domain.ApplicantNotification;
 import be.achzak.civicgrant.core.notification.domain.NotificationId;
 import be.achzak.civicgrant.core.notification.domain.NotificationKind;
@@ -74,6 +75,20 @@ class NotificationOutboxAdapter implements NotificationOutbox {
         if (marked == 0) {
             throw new IllegalStateException("No unpublished notification " + id.value());
         }
+    }
+
+    @Override
+    public List<PublishedNotification> findPublishedAbout(ApplicationId applicationId) {
+        return jdbc.sql("""
+                        SELECT kind, published_at
+                        FROM outbox_message
+                        WHERE grant_application_id = :applicationId AND published_at IS NOT NULL
+                        """)
+                .param("applicationId", applicationId.value())
+                .query((row, number) -> new PublishedNotification(
+                        NotificationKind.valueOf(row.getString("kind")),
+                        row.getObject("published_at", OffsetDateTime.class).toInstant()))
+                .list();
     }
 
     private static ApplicantNotification notification(ResultSet row) throws SQLException {
