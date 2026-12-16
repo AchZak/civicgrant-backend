@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -44,6 +44,8 @@ tags:
     description: The assessment of a submitted application by an assessor
   - name: Decisions
     description: The approval or rejection of an assessed application, with its motivation
+  - name: ApplicationHistory
+    description: The steps an application went through, and the e-mails sent to its applicant
   - name: CurrentUser
     description: The signed-in user, as their access token describes them
 
@@ -677,6 +679,35 @@ paths:
         default:
           $ref: '#/components/responses/DefaultProblem'
 
+  /applications/{applicationId}/history:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [ApplicationHistory]
+      operationId: listApplicationHistory
+      summary: List the steps of an application
+      description: |
+        Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
+        Its milestones (created, submitted, assessed, approved or rejected) and the e-mails
+        sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
+        it over for delivery, not when it reached the inbox, so it shows a few seconds
+        after its step. Edits and documents aren't listed, and no step says who took it.
+      responses:
+        '200':
+          description: The application's history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryEntryCollection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+
   /me:
     get:
       tags: [CurrentUser]
@@ -1282,6 +1313,34 @@ components:
         decidedAt:
           type: string
           format: date-time
+
+    HistoryStep:
+      description: |
+        A step in an application's history. RECEIPT_EMAILED and DECISION_EMAILED are the
+        e-mails to the applicant; the one about a decision never gives the outcome.
+      type: string
+      enum: [CREATED, SUBMITTED, RECEIPT_EMAILED, ASSESSED, APPROVED, REJECTED, DECISION_EMAILED]
+
+    HistoryEntry:
+      description: One step in an application's history
+      type: object
+      required: [step, occurredAt]
+      properties:
+        step:
+          $ref: '#/components/schemas/HistoryStep'
+        occurredAt:
+          type: string
+          format: date-time
+
+    HistoryEntryCollection:
+      description: An application's history, oldest step first
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEntry'
 
     Role:
       description: An app role a user holds in Microsoft Entra ID
