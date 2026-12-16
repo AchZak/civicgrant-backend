@@ -18,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import be.achzak.civicgrant.core.audit.application.port.in.ListApplicationHistoryQuery;
+import be.achzak.civicgrant.core.audit.application.port.out.InMemoryAuditTrail;
+import be.achzak.civicgrant.core.audit.application.service.ListApplicationHistoryService;
 import be.achzak.civicgrant.core.common.application.port.out.RecordingDomainEventPublisher;
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.ForbiddenException;
@@ -71,6 +74,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
 import be.achzak.civicgrant.core.grantapplication.domain.RejectionGround;
+import be.achzak.civicgrant.core.notification.application.port.out.InMemoryNotificationOutbox;
 import be.achzak.civicgrant.core.organisation.application.port.in.GetOrganisationQuery;
 import be.achzak.civicgrant.core.organisation.application.port.in.RegisterOrganisationCommand;
 import be.achzak.civicgrant.core.organisation.application.port.in.SearchOrganisationsQuery;
@@ -222,7 +226,13 @@ class UseCaseAccessTest {
                     EnumSet.of(DECISION_MAKER),
                     actor -> new RejectApplicationService(applications(), events(), CLOCK)
                             .reject(new RejectApplicationCommand(
-                                    APPLICATION, RejectionGround.INSUFFICIENT_QUALITY, MOTIVATION, actor))));
+                                    APPLICATION, RejectionGround.INSUFFICIENT_QUALITY, MOTIVATION, actor))),
+            useCase(
+                    "list an application's history",
+                    EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
+                    actor -> new ListApplicationHistoryService(
+                                    applications(), new InMemoryAuditTrail(), new InMemoryNotificationOutbox())
+                            .list(new ListApplicationHistoryQuery(APPLICATION, actor))));
 
     private static final Condition<Throwable> REFUSED_FOR_ITS_ROLE = new Condition<>(
             thrown -> thrown instanceof ForbiddenException refusal
@@ -281,6 +291,24 @@ class UseCaseAccessTest {
             // when
             Throwable thrown =
                     catchThrowable(() -> service.get(new GetApplicationQuery(draft.id(), anotherApplicant())));
+
+            // then
+            assertThatDomainException(thrown).isNotFound().hasCode("APPLICATION_NOT_FOUND");
+        }
+
+        @Test
+        @DisplayName("hides the history of another applicant's application, as if it didn't exist")
+        void hidesTheHistoryOfAnotherApplicantsApplication() {
+            // given
+            GrantApplication draft = aDraftApplication().build();
+            ListApplicationHistoryService service = new ListApplicationHistoryService(
+                    new InMemoryGrantApplicationRepository(draft),
+                    new InMemoryAuditTrail(),
+                    new InMemoryNotificationOutbox());
+
+            // when
+            Throwable thrown =
+                    catchThrowable(() -> service.list(new ListApplicationHistoryQuery(draft.id(), anotherApplicant())));
 
             // then
             assertThatDomainException(thrown).isNotFound().hasCode("APPLICATION_NOT_FOUND");
