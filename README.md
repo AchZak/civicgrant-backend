@@ -9,6 +9,10 @@ I built this to get hands-on with Azure on a project that looks like the applica
 
 This repository holds the backend and its Azure infrastructure. The Angular frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend).
 
+One application from start to finish, in the frontend: the applicant submits it, an assessor assesses it, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the two e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
+
+![A walkthrough in English: an applicant submits a draft, an assessor records an assessment, a decision maker approves it, and the applicant sees the decision and a history ending with the decision e-mail](https://raw.githubusercontent.com/AchZak/civicgrant-frontend/develop/docs/walkthrough.gif)
+
 ## How it works
 
 A programme manager opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date.
@@ -96,7 +100,7 @@ Each adapter depends on `core`, never on another adapter, and brings only its ow
 The API is contract-first: `api/src/main/openapi/openapi.yaml` is written by hand and is the single source of truth. It follows Belgif, the REST guidelines shared by Belgian public institutions, including their problem format for error responses. The Spring interfaces and the frontend's TypeScript types are generated from it, and the pipeline lints it with Redocly on every change. Each version of the contract is tagged `api-v` plus its `info.version`, such as `api-v0.2.0`, and never moved afterwards: the frontend generates its types from one of those tags, so it moves to a new contract on purpose, in a pull request of its own. The application serves the API only, not its documentation. The message the API puts on the queue has its own hand-written contract next to it, `asyncapi.yaml`, linted the same way, and the tests on both sides of the queue check its example.
 
 **Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, Azure Service Bus, JSpecify with NullAway
-**Frontend:** Angular 22 with signals and PrimeNG, in Dutch and French, in its own repository
+**Frontend:** Angular 22 with signals and PrimeNG, in Dutch, French and English, in its own repository
 **Testing:** JUnit, Testcontainers, ArchUnit, Playwright
 
 ### Where to look first
@@ -207,7 +211,7 @@ The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps 
 - [x] Applicant flow: funding calls, organisations, grant applications, supporting documents and submission
 - [x] Assessment and decision flow
 - [x] Funding calls opened by a programme manager
-- [ ] Angular frontend
+- [x] Angular frontend
 - [x] CI pipeline: formatting, tests, SonarQube analysis and image publishing
 - [x] Branch protection and security scanning
 - [x] Container image
