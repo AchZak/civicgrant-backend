@@ -5,6 +5,10 @@ import static be.achzak.civicgrant.wiring.WiringFixtures.DECISION_MAKER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import be.achzak.civicgrant.core.audit.application.port.in.HistoryEntry;
+import be.achzak.civicgrant.core.audit.application.port.in.HistoryStep;
+import be.achzak.civicgrant.core.audit.application.port.in.ListApplicationHistoryQuery;
+import be.achzak.civicgrant.core.audit.application.port.in.ListApplicationHistoryUseCase;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
@@ -45,6 +49,9 @@ class NotificationWiringTest {
 
     @Autowired
     private ApproveApplicationUseCase approveApplication;
+
+    @Autowired
+    private ListApplicationHistoryUseCase listApplicationHistory;
 
     @Autowired
     private TransactionTemplate transactions;
@@ -156,6 +163,23 @@ class NotificationWiringTest {
             assertThat(sweep.getIntervalDuration()).isEqualTo(Duration.ofMinutes(1));
             assertThat(awaitPublished(id).id()).isEqualTo(notificationId);
             assertThat(messageAbout(id).getMessageId()).isEqualTo(notificationId.toString());
+        }
+
+        @Test
+        @DisplayName("shows the receipt e-mail in the application's history once it's relayed")
+        void showsTheReceiptEmailInTheHistoryOnceRelayed() {
+            // given
+            ApplicationId id = fixtures.aSubmittedApplication("NBH-NOTIFY-5", "0433001070", APPLICANT);
+            Instant publishedAt = awaitPublished(id).at();
+
+            // when
+            List<HistoryEntry> history = listApplicationHistory.list(new ListApplicationHistoryQuery(id, APPLICANT));
+
+            // then
+            assertThat(history)
+                    .extracting(HistoryEntry::step)
+                    .containsExactly(HistoryStep.CREATED, HistoryStep.SUBMITTED, HistoryStep.RECEIPT_EMAILED);
+            assertThat(history.getLast().occurredAt()).isEqualTo(publishedAt);
         }
 
         private UUID anUnpublishedNotificationAbout(ApplicationId id) {
