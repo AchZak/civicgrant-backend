@@ -63,6 +63,17 @@
       "depNameTemplate": "Azure/bicep",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The Application Insights agent the Dockerfile adds; its checksum is updated by hand, so the pull request stays red until then",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": [
+        "releases/download/(?<currentValue>\\d+\\.\\d+\\.\\d+)/applicationinsights-agent-",
+        "applicationinsights-agent-(?<currentValue>\\d+\\.\\d+\\.\\d+)\\.jar"
+      ],
+      "depNameTemplate": "microsoft/ApplicationInsights-Java",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }
