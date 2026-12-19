@@ -31,6 +31,7 @@ param postgresLocation = 'francecentral'
 
 param environmentNames = [
   'tst'
+  'prd'
 ]
 
 param guardrailsEnforcementMode = 'Default'
