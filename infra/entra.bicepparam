@@ -1,6 +1,5 @@
 using 'entra.bicep'
 
-// Add acc and prd with allowAzureCli false.
 param environments = [
   {
     name: 'tst'
@@ -11,6 +10,14 @@ param environments = [
       'http://localhost:4200/'
       'https://gentle-sea-04341f40f.8.azurestaticapps.net/auth/redirect.html'
       'https://gentle-sea-04341f40f.8.azurestaticapps.net/'
+    ]
+  }
+  {
+    name: 'prd'
+    allowAzureCli: false
+    spaRedirectUris: [
+      'https://icy-rock-0c7c72d0f.6.azurestaticapps.net/auth/redirect.html'
+      'https://icy-rock-0c7c72d0f.6.azurestaticapps.net/'
     ]
   }
 ]
