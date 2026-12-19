@@ -1,0 +1,178 @@
+# Deploys one Azure environment as a Deployment Stack, then checks the API's health and revision.
+# Called by CI for tst, so every environment is deployed by the same steps.
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment and Azure environment to deploy, such as tst.
+        type: string
+        required: true
+      commit:
+        description: Commit whose images run, the full SHA they're tagged with.
+        type: string
+        required: true
+      deny-settings-mode:
+        description: The stack's deny settings, denyDelete or denyWriteAndDelete.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-26.04
+    # The first deployment creates the Container Apps environment, which takes a while.
+    timeout-minutes: 30
+    # The deploy identity trusts only tokens for this GitHub Environment, and its
+    # variables replace the repository's, AZURE_CLIENT_ID included.
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.deploy.outputs.appUrl }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    # infra/environment.<name>.bicepparam reads these with readEnvironmentVariable().
+    env:
+      ENVIRONMENT_NAME: ${{ inputs.environment }}
+      RESOURCE_GROUP: rg-civicgrant-${{ inputs.environment }}
+      STACK_NAME: stack-civicgrant-${{ inputs.environment }}
+      PARAMETERS_FILE: infra/environment.${{ inputs.environment }}.bicepparam
+      COMMIT: ${{ inputs.commit }}
+      DENY_SETTINGS_MODE: ${{ inputs.deny-settings-mode }}
+      IMAGE_TAG: ${{ inputs.commit }}
+      REGISTRY_LOGIN_SERVER: ${{ vars.REGISTRY_LOGIN_SERVER }}
+      POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
+      DOCUMENTS_ENDPOINT: ${{ vars.DOCUMENTS_ENDPOINT }}
+      ALERT_ACTION_GROUP_ID: ${{ vars.ALERT_ACTION_GROUP_ID }}
+      SERVICE_BUS_NAMESPACE_ID: ${{ vars.SERVICE_BUS_NAMESPACE_ID }}
+      APP_IDENTITY_ID: ${{ vars.APP_IDENTITY_ID }}
+      APP_IDENTITY_CLIENT_ID: ${{ vars.APP_IDENTITY_CLIENT_ID }}
+      APP_IDENTITY_PRINCIPAL_ID: ${{ vars.APP_IDENTITY_PRINCIPAL_ID }}
+      NOTIFIER_IDENTITY_ID: ${{ vars.NOTIFIER_IDENTITY_ID }}
+      NOTIFIER_IDENTITY_CLIENT_ID: ${{ vars.NOTIFIER_IDENTITY_CLIENT_ID }}
+      NOTIFIER_IDENTITY_PRINCIPAL_ID: ${{ vars.NOTIFIER_IDENTITY_PRINCIPAL_ID }}
+      EMAIL_ENDPOINT: ${{ vars.EMAIL_ENDPOINT }}
+      EMAIL_SENDER_ADDRESS: ${{ vars.EMAIL_SENDER_ADDRESS }}
+      API_CLIENT_ID: ${{ vars.API_CLIENT_ID }}
+    steps:
+      # A missing variable is otherwise empty, or for AZURE_CLIENT_ID the repository's,
+      # and the job fails much later with an error that doesn't name it.
+      - name: Check variables
+        run: |
+          missing=0
+          for name in REGISTRY_LOGIN_SERVER POSTGRES_HOST DOCUMENTS_ENDPOINT ALERT_ACTION_GROUP_ID SERVICE_BUS_NAMESPACE_ID \
+              APP_IDENTITY_ID APP_IDENTITY_CLIENT_ID APP_IDENTITY_PRINCIPAL_ID \
+              NOTIFIER_IDENTITY_ID NOTIFIER_IDENTITY_CLIENT_ID NOTIFIER_IDENTITY_PRINCIPAL_ID \
+              EMAIL_ENDPOINT EMAIL_SENDER_ADDRESS API_CLIENT_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Variable $name is empty. Set it on the repository or on the GitHub Environment."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Pinned, so a newer Bicep on the runner never changes a deployment by surprise.
+      - name: Install Bicep
+        run: az bicep install --version v0.49.2
+
+      # Same flags as Deploy, or the preview describes another deployment.
+      - name: Preview changes
+        run: |
+          stack_id="/subscriptions/$(az account show --query id --output tsv)/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Resources/deploymentStacks/$STACK_NAME"
+
+          az stack-whatif group create \
+            --name "whatif-$GITHUB_RUN_ID" \
+            --resource-group "$RESOURCE_GROUP" \
+            --stack-id "$stack_id" \
+            --parameters "$PARAMETERS_FILE" \
+            --action-on-unmanage deleteAll \
+            --deny-settings-mode "$DENY_SETTINGS_MODE" \
+            --retention-interval PT1H \
+            --no-color | tee whatif.txt
+
+          {
+            echo "### Changes to $ENVIRONMENT_NAME"
+            echo '```text'
+            cat whatif.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # deleteAll removes whatever the templates no longer declare; the deny settings stop
+      # anyone, Owners included, from deleting (or also changing) the stack's resources outside it.
+      - name: Deploy
+        id: deploy
+        run: |
+          az stack group create \
+            --name "$STACK_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --parameters "$PARAMETERS_FILE" \
+            --action-on-unmanage deleteAll \
+            --deny-settings-mode "$DENY_SETTINGS_MODE" \
+            --description "civicgrant $ENVIRONMENT_NAME, commit $COMMIT" \
+            --yes \
+            --output none
+
+          for output in appName appUrl; do
+            value=$(az stack group show \
+              --name "$STACK_NAME" \
+              --resource-group "$RESOURCE_GROUP" \
+              --query "outputs.$output.value" \
+              --output tsv)
+            echo "$output=$value" >> "$GITHUB_OUTPUT"
+          done
+
+      # Health includes the database check, so UP also proves the Entra sign-in to
+      # PostgreSQL. The retries cover a cold start from zero replicas.
+      - name: Check health
+        env:
+          APP_URL: ${{ steps.deploy.outputs.appUrl }}
+        run: |
+          curl --fail --silent --show-error \
+            --retry 30 --retry-delay 10 --retry-all-errors --max-time 30 \
+            "$APP_URL/actuator/health" | tee health.json
+          echo
+          jq --exit-status '.status == "UP"' health.json
+
+      # A revision that never gets ready leaves the previous one serving, and the
+      # health check would then pass against the old image.
+      - name: Check revision
+        env:
+          APP_NAME: ${{ steps.deploy.outputs.appName }}
+        run: |
+          for attempt in $(seq 1 30); do
+            ready=$(az resource show \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$APP_NAME" \
+              --resource-type Microsoft.App/containerApps \
+              --query "properties.latestReadyRevisionName == properties.latestRevisionName" \
+              --output tsv)
+            if [[ "$ready" == "true" ]]; then
+              echo "The latest revision is ready and serving."
+              exit 0
+            fi
+            echo "Attempt $attempt: the latest revision isn't ready yet."
+            sleep 10
+          done
+          echo "::error::The latest revision never became ready. Check its system logs."
+          exit 1
