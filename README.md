@@ -1,7 +1,7 @@
 # CivicGrant
 
 [![CI](https://github.com/AchZak/civicgrant-backend/actions/workflows/ci.yaml/badge.svg?branch=develop)](https://github.com/AchZak/civicgrant-backend/actions/workflows/ci.yaml?query=branch%3Adevelop)
-[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=AchZak_civicgrant&metric=alert_status)](https://sonarcloud.io/summary/overall?id=AchZak_civicgrant)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=AchZak_civicgrant-backend&metric=alert_status)](https://sonarcloud.io/summary/overall?id=AchZak_civicgrant-backend)
 
 A grant application portal for a (fictional) Belgian public administration. Non-profit organisations apply for funding through a call for projects, a civil servant assesses each application, and a separate decision maker approves or rejects it with a written motivation.
 
