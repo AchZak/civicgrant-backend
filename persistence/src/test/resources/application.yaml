@@ -1,0 +1,20 @@
+# Same schema settings as the app module's application.yaml, which isn't on this module's classpath.
+# validate makes every test fail if an entity doesn't match the Flyway migrations.
+spring:
+  datasource:
+    hikari:
+      schema: civicgrant
+
+  flyway:
+    schemas: civicgrant
+    default-schema: civicgrant
+    create-schemas: true
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: civicgrant
+        type:
+          json_format_mapper: jackson3

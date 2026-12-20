@@ -1,0 +1,6 @@
+package be.achzak.civicgrant.core.notification.domain;
+
+public enum NotificationKind {
+    APPLICATION_RECEIVED,
+    DECISION_AVAILABLE
+}

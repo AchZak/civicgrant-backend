@@ -1,19 +1,28 @@
 # CivicGrant
 
+[![CI](https://github.com/AchZak/civicgrant-backend/actions/workflows/ci.yaml/badge.svg?branch=develop)](https://github.com/AchZak/civicgrant-backend/actions/workflows/ci.yaml?query=branch%3Adevelop)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=AchZak_civicgrant&metric=alert_status)](https://sonarcloud.io/summary/overall?id=AchZak_civicgrant)
+
 A grant application portal for a (fictional) Belgian public administration. Non-profit organisations apply for funding through a call for projects, a civil servant assesses each application, and a separate decision maker approves or rejects it with a written motivation.
 
 I built this to get hands-on with Azure on a project that looks like the applications I work on day to day: a real workflow, real rules, two languages, and more than one kind of user.
 
+This repository holds the backend and its Azure infrastructure. The Angular frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend).
+
+One application from start to finish, in the frontend: the applicant submits it, an assessor assesses it, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the two e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
+
+![A walkthrough in English: an applicant submits a draft, an assessor records an assessment, a decision maker approves it, and the applicant sees the decision and a history ending with the decision e-mail](https://raw.githubusercontent.com/AchZak/civicgrant-frontend/develop/docs/walkthrough.gif)
+
 ## How it works
 
-An administrator opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date.
+A programme manager opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date.
 
 1. An organisation creates an application in Dutch or French, attaches a PDF and submits it before the deadline.
 2. A civil servant checks eligibility, writes an assessment and proposes an amount.
 3. A decision maker approves or rejects. Every approval is taken from the call's budget.
-4. The applicant follows the status of their application and sees the outcome with its motivation.
+4. The applicant follows the status of their application and sees the outcome with its motivation. An e-mail tells them when the application is received and when a decision is available; the outcome itself is only shown after signing in.
 
-Applications are evaluated one by one as they come in (rolling evaluation). Good projects are funded until the budget runs out. See [Decisions](#decisions) for why it isn't a competitive ranking.
+Applications are evaluated one by one as they come in (rolling evaluation). Good projects are funded until the budget runs out. It's a common model for smaller grants, and it keeps the project about the workflow: no scoring criteria, no ranking step, no bulk decisions.
 
 ### Roles
 
@@ -22,18 +31,22 @@ Applications are evaluated one by one as they come in (rolling evaluation). Good
 | Applicant | Create, edit and submit their own applications, upload documents, follow progress |
 | Assessor | See submitted applications, record an assessment |
 | Decision maker | Approve or reject assessed applications |
+| Programme manager | Open funding calls, with their dates and budget, and follow them before, during and after their submission period |
 
-Staff sign in with Microsoft Entra ID and get their role through app roles.
+Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGrant keeps no accounts and no passwords, only each user's Entra object id next to the data they own, so there's no registration step. Staff get an account in the administration's tenant and a role from an administrator, which is how workforce applications usually work, and a user without a role gets no token at all. Applicants are a deliberate simplification: here they're users of the same tenant, given the Applicant role by an administrator. A real portal would let citizens sign in on their own, through the Federal Authentication Service (eID, itsme) or a Microsoft Entra External ID tenant with self-service sign-up, where every signed-in citizen is an applicant and only staff need a role.
 
 ## Business rules
 
+- A funding call has a unique reference of capitals, digits and hyphens. It closes after it opens and can't be opened once its closing date has passed. Its cap per application is above zero and at most its total budget.
 - The enterprise number (KBO/BCE) must be valid, including its mod-97 checksum.
-- Only certain legal forms can apply (non-profits by default).
+- Only non-profits can apply: associations (vzw/asbl), international associations (ivzw/aisbl) and foundations.
 - An application can't be submitted after the call has closed.
 - The requested amount can't exceed the call's per-application cap, or the total cost of the project.
+- An application needs at least one supporting document, a PDF of at most 10 MB, before it can be submitted.
 - Applicants only see their own applications.
 - Status changes follow a fixed path: `DRAFT -> SUBMITTED -> ASSESSED -> APPROVED | REJECTED`.
-- The person who assessed an application can't also decide on it.
+- The person who assessed an application can't also decide on it, and applicants can't assess or decide on their own application.
+- The proposed and granted amounts can't exceed the requested amount, and an application assessed as ineligible can only be rejected.
 - An approval can't exceed what is left of the call's budget, even when two decision makers approve at the same time.
 - Every decision needs a motivation, and a rejection needs one of the formal grounds (ineligible, budget exhausted, incomplete, insufficient quality). Belgian administrative law requires public decisions to be motivated, so this isn't optional.
 - Every relevant action is written to an audit trail.
@@ -42,40 +55,105 @@ The rules live in the domain model and are covered by unit tests named after the
 
 ## Architecture
 
-Hexagonal architecture, split into four Maven modules so the dependency direction is enforced by the build and not just by convention.
+Hexagonal architecture, split into Maven modules so the dependency direction is enforced by the build and not just by convention: the core, one module per adapter, and the application that wires them.
 
 ```
-civicgrant/
-├── domain/        aggregates, business rules, use cases and ports. Plain Java.
-├── api/           OpenAPI contract, generated interfaces, REST controllers
-├── persistence/   JPA and PostgreSQL, Flyway migrations, Blob Storage
-├── starter/       Spring Boot application, configuration and wiring
-└── infra/         Bicep templates for the Azure infrastructure
+civicgrant-backend/
+├── core/              the hexagon: a plain Java domain and an application layer per aggregate
+├── api/               inbound adapter: OpenAPI contract, generated interfaces, REST controllers
+├── persistence/       outbound adapter for PostgreSQL: JPA, Flyway migrations
+├── blobstorage/       outbound adapter for Blob Storage: the supporting documents' files
+├── servicebus/        outbound adapter for Service Bus: publishes the applicant notifications
+├── app/               Spring Boot application, configuration and wiring
+├── notifier/          a second Spring Boot application: reads the queue and e-mails the applicant
+└── infra/             Bicep templates for the Azure infrastructure
 ```
 
-`api` and `persistence` depend on `domain`, never on each other. `starter` puts everything together. The domain doesn't know about Spring, JPA or Azure, and ArchUnit tests check that it stays that way.
+```mermaid
+flowchart LR
+    client["Angular app"] -->|"HTTPS, Entra token"| api
+    subgraph app["app: one Spring Boot application"]
+        api["api<br/>contract, controllers,<br/>security, errors"]
+        subgraph core["core"]
+            application["application<br/>use cases, ports, services<br/>@Service, @Transactional"]
+            domain["domain<br/>aggregates, rules, events<br/>plain Java"]
+            application -->|"runs"| domain
+        end
+        persistence["persistence<br/>JPA, Flyway"]
+        blobstorage["blobstorage<br/>Blob Storage client"]
+        servicebus["servicebus<br/>Service Bus client"]
+        api -->|"calls a use case"| application
+        persistence -->|"implements outbound ports,<br/>the outbox included"| application
+        blobstorage -->|"implements DocumentStorage"| application
+        servicebus -->|"implements NotificationPublisher"| application
+    end
+    persistence --> db[("PostgreSQL")]
+    blobstorage --> blob[("Blob Storage")]
+    servicebus --> queue[["Service Bus queue"]]
+    queue -->|"message contract:<br/>asyncapi.yaml"| notifier["notifier<br/>second Spring Boot application"]
+    notifier -->|"looks up the address"| msgraph["Microsoft Graph"]
+    notifier -->|"sends"| email["Communication Services<br/>Email"]
+```
 
-The API is contract-first: `api/src/main/openapi/openapi.yaml` is written by hand and is the single source of truth. The Spring interfaces and the Angular client are generated from it, and the pipeline lints it with Redocly on every change. The application serves the API only, not its documentation.
+Each adapter depends on `core`, never on another adapter, and brings only its own technology: `persistence` has no Azure Storage client, `blobstorage` no JPA. `app` puts everything together. The `notifier` shares no code with the rest: its only link to the API is the message on the queue. Inside `core`, each aggregate has a domain layer (the aggregate, its rules and events) and an application layer (the use cases, the ports and the services that run them), and the domain never depends on the application. ArchUnit tests fail the build when code crosses one of these boundaries or breaks one of the hexagon's conventions, such as a controller calling anything but a use case.
 
-**Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL
-**Frontend:** Angular with standalone components, signals, zoneless change detection, Dutch and French
+The API is contract-first: `api/src/main/openapi/openapi.yaml` is written by hand and is the single source of truth. It follows Belgif, the REST guidelines shared by Belgian public institutions, including their problem format for error responses. The Spring interfaces and the frontend's TypeScript types are generated from it, and the pipeline lints it with Redocly on every change. Each version of the contract is tagged `api-v` plus its `info.version`, such as `api-v0.2.0`, and never moved afterwards: the frontend generates its types from one of those tags, so it moves to a new contract on purpose, in a pull request of its own. The application serves the API only, not its documentation. The message the API puts on the queue has its own hand-written contract next to it, `asyncapi.yaml`, linted the same way, and the tests on both sides of the queue check its example.
+
+**Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, Azure Service Bus, JSpecify with NullAway
+**Frontend:** Angular 22 with signals and PrimeNG, in Dutch, French and English, in its own repository
 **Testing:** JUnit, Testcontainers, ArchUnit, Playwright
+
+### Where to look first
+
+If you only have a few minutes, these files show how the pieces fit:
+
+- [GrantApplication](core/src/main/java/be/achzak/civicgrant/core/grantapplication/domain/GrantApplication.java): the aggregate. Every step of the workflow is a method named after it, and each one checks who acts, the status and the data, or throws.
+- [ApproveApplicationService](core/src/main/java/be/achzak/civicgrant/core/grantapplication/application/service/ApproveApplicationService.java): a use case from start to end. It checks the role, changes two aggregates in one transaction so the budget can't be overspent, saves, then publishes the events.
+- [ArchitectureTest](app/src/test/java/be/achzak/civicgrant/ArchitectureTest.java): the conventions above as rules that fail the build, including that every use case checks the actor's role.
+- [GrantApplicationLifecycleTest](core/src/test/java/be/achzak/civicgrant/core/grantapplication/domain/GrantApplicationLifecycleTest.java): the workflow as one test. Every action is tried in every status: it moves the application on where the lifecycle allows it and is refused everywhere else.
+- [GrantApplicationPersistenceAdapter](persistence/src/main/java/be/achzak/civicgrant/persistence/grantapplication/GrantApplicationPersistenceAdapter.java): optimistic locking that turns a lost race into a 409, and the paged search.
+- [DomainProblemHandler](api/src/main/java/be/achzak/civicgrant/api/error/DomainProblemHandler.java): how domain exceptions become Belgif problems, in one exhaustive switch.
+- [openapi.yaml](api/src/main/openapi/openapi.yaml): the contract the controllers implement.
 
 ## Azure
 
 | Service | Used for |
 |---|---|
-| Container Registry | The application image, shared by all environments |
-| Container Apps | Hosting the backend |
+| Container Registry | The API and notifier images, shared by all environments |
+| Container Apps | Hosting the API, and the notifier, which scales from zero when a message waits |
 | Static Web Apps | Hosting the Angular frontend |
 | Database for PostgreSQL (Flexible Server) | Application data |
 | Blob Storage | Uploaded PDFs, in a private container |
+| Service Bus | The queue between the API and the notifier, Basic tier |
+| Communication Services | Sending the applicant's e-mails, from an Azure-managed domain |
 | Entra ID | Staff authentication and app roles |
-| Managed Identity | Passwordless access to PostgreSQL and Blob Storage |
+| Managed Identity | Passwordless access to PostgreSQL, Blob Storage, Service Bus and Communication Services |
 | Key Vault | The few secrets that can't be avoided |
 | Application Insights | Logs, metrics and request tracing |
+| Azure Policy | Refusing any resource that breaks the project's security and region rules |
+| Azure Monitor | Email alerts on server errors and on dead-lettered notifications, and a monitoring workbook per environment |
 
-All infrastructure is defined in Bicep. GitHub Actions builds one image per commit and promotes it through three environments:
+```mermaid
+flowchart LR
+    browser["Browser"] -->|"signs in"| entra["Entra ID"]
+    browser -->|"loads the app"| swa["Static Web Apps<br/>Angular"]
+    browser -->|"API calls with a token"| aca["Container Apps<br/>CivicGrant API"]
+    aca -->|"managed identity"| pg[("PostgreSQL<br/>Flexible Server")]
+    aca -->|"managed identity"| blob[("Blob Storage")]
+    aca -->|"managed identity"| appi["Application Insights"]
+    aca -->|"managed identity"| sb[["Service Bus<br/>queue"]]
+    sb -->|"scales from zero"| notifier["Container Apps<br/>notifier"]
+    notifier -->|"managed identity:<br/>the applicant's address"| entra
+    notifier -->|"managed identity"| acs["Communication Services<br/>Email"]
+    notifier -->|"managed identity"| appi
+    acs -->|"e-mail"| mailbox["Applicant's mailbox"]
+    acr["Container Registry"] -->|"images"| aca
+    acr -->|"images"| notifier
+    gha["GitHub Actions"] -->|"pushes the images"| acr
+    gha -->|"deploys a Deployment Stack"| aca
+```
+
+All infrastructure is defined in Bicep: [infra/README.md](infra/README.md) shows what each template creates and who deploys it. GitHub Actions builds one image per commit and promotes it through three environments:
 
 | Trigger | Environment |
 |---|---|
@@ -87,27 +165,35 @@ The pipeline authenticates to Azure with workload identity federation, so there 
 
 ## Decisions
 
-**Rolling evaluation instead of a competitive call.** Many calls for projects collect everything until the deadline, score it and fund from the top down. That needs scoring criteria, a ranking step and bulk decisions. Rolling evaluation is a legitimate model, often used for smaller grants, and keeps the scope focused on the workflow.
+The choices that shape the code and the Azure setup most.
 
-**No message broker.** Notifications are handled in-process after the transaction commits. With one application and no other system consuming its events, a broker would add cost and moving parts without solving anything. I'd introduce Azure Service Bus with a transactional outbox the moment another system needs these events, for example a finance system that pays out approved grants.
+**The domain doesn't depend on the application.** Each aggregate package in `core` has two layers. The domain layer holds the aggregate, its value objects, its rules and its events. The application layer holds the use cases, the ports in both directions and the services that load an aggregate, call it, save it and publish its events. A repository is something a use case needs, not something an aggregate uses, so the domain declares nothing an adapter implements. ArchUnit fails the build if the domain uses anything from the application, or if a class sits in neither layer.
 
-**Key Vault is almost empty, on purpose.** Managed Identity removes the database and storage credentials. Key Vault only holds what can't be made passwordless.
+**The domain is plain Java; the application layer is ordinary Spring.** Aggregates, value objects and events use nothing but the JDK, so every rule is tested without a framework. Each use case is a Spring `@Service` whose one method is `@Transactional`, read-only for a query. Those two annotations are all the application layer takes from Spring, and ArchUnit fails the build if a service misses them or uses anything else from Spring.
 
-**No user table.** Users live in Entra ID. The database only stores their object id to record who did what.
+**Nothing is null unless its type says so.** All code is non-null by default, and `@Nullable` from JSpecify, the annotations Spring Framework 7 uses too, marks the few values that can be missing, such as a draft's submission time or an optional search filter. NullAway checks this as the code compiles, so passing a possible null where none is expected fails the build. Generated code and JPA entities, which frameworks fill by reflection, are outside the check. Runtime null checks remain only in the domain's value objects, where a request body or a database row becomes a domain object; ArchUnit keeps them out of the services, commands, queries and events, which leave it to the compiler.
 
-**Budget protected by optimistic locking.** The call keeps the amount already committed, and its version column makes two concurrent approvals conflict instead of both succeeding.
+**Aggregates guard their own rules.** A grant application changes only through methods named after what happens, such as `submit`, `recordAssessment` or `approve`, never through setters. Each method checks who is acting, then the status and dates, then the data, and either succeeds completely or throws. `create` runs the creation rules; `restore` rebuilds an aggregate from storage without running any, because data that was valid when it was saved must stay readable when a rule changes later. Outside the core an aggregate is only read, and only persistence may restore one.
 
-**Ids are generated by the domain.** An aggregate has its identity before it's saved.
+**Roles are checked in the use cases, and the build fails if one forgets.** Every use case starts by checking the caller's role, before it loads anything, so a caller without the role learns nothing about what exists. The endpoints have no role rules of their own. A use case lists every role it accepts, never "any role", so a role added later gets nothing until someone decides it should.
 
-**One image for every environment.** The image contains the application only. Everything that differs between environments, such as the database, the identity and the monitoring target, is set as environment variables on each Container App. The image that passed acceptance is exactly the one that goes to production.
+**Failures are codes, in four families.** Every expected failure is an exception with a stable code, such as `SUBMISSION_AFTER_CLOSING_DATE`, which the frontend translates into Dutch or French. The family decides the HTTP status: not found (404), forbidden (403), business rule violated (400) and not allowed in the current status (409). The core knows nothing about HTTP: one handler in the API turns its exceptions into Belgif problems. When someone may not even know an application exists, the answer is 404 rather than 403, so ids can't be probed.
 
-**One PostgreSQL server for all environments, to keep costs low.** Each environment has its own database and its own Managed Identity, which can only reach that database. A real deployment would give each environment its own server.
+**The audit trail is built from domain events, and holds no free text.** Every state change records an event, and a listener writes its audit entry in the same transaction as the change, so there's never a change without its history, nor history of a change that was rolled back. Entries hold ids, codes and amounts, never what people typed: audit rows are append-only, so personal data written there could never be erased on request, as the GDPR requires. The same trail gives each application its history, the milestones plus the moments the outbox below handed each e-mail over, without saying who took a step, so the applicant and the staff see the same history.
 
-**Shared resources are bootstrapped by hand, once.** The registry and the pipeline's identity are deployed from a developer machine, because the pipeline can't create the identity it logs in with. Everything else is deployed by the pipeline.
+**Notifications leave through an outbox, written in the same transaction as the change.** When an application is submitted, approved or rejected, a listener writes an outbox row next to the audit entry, in the transaction that makes the change. Only after the commit does a relay put it on a Service Bus queue, and a sweep every minute picks up whatever a crash left behind. So no e-mail goes out for a change that was rolled back, and none is lost when Service Bus can't be reached for a while. Delivery is at least once: the row's id travels as the message id and reaches Communication Services as the send's operation id, which it refuses to use twice, so a message delivered twice never e-mails the applicant twice. Spring Modulith's event publication registry does the same job, but it's another dependency and it stores every domain event whole, serialized; the outbox holds only what the message needs, and the pattern stays visible in one table, a listener and a relay. The e-mail only says that something happened and links to the portal, never the outcome or the amount, and the address is looked up in Entra when the e-mail is sent, never stored.
 
-**Hosted in Belgium Central.** A Belgian administration's data stays at rest in Belgium, at the same price as West Europe. The region has no paired region, which only matters for geo-redundant backups, and this project doesn't use them.
+**The budget can't be overspent, even by two decision makers at once.** A funding call keeps the amount already committed, and it has a version. An approval checks the application's own rules first and only then takes the grant from what's left, and both are saved in one transaction. When two approvals read the call at the same moment, the second one finds the version changed when it saves, answers 409 `concurrentUpdate` and changes nothing. Locking the call's row would also work, but every other decision on that call would then have to wait.
 
-**A schema, not tablespaces.** Azure Database for PostgreSQL doesn't support custom tablespaces, and physical storage isn't a migration's concern anyway. Everything lives in the `civicgrant` schema.
+**Coverage is a rule per layer, not a percentage.** Each module is measured by its own tests only, and the build fails when a rule breaks, naming the class. In the domain, every branch must be covered by the domain's own tests: a branch is a decision, and every decision is a business rule. Lines don't count, so an accessor needs no test. Adapters and wiring have a simpler rule: no class without a test of its own module, a slice test for a controller, a test against PostgreSQL for a repository. The application layer has no rule of its own, because the test of every use case's roles and the wiring tests already prove it. A target such as 80% rewards tests written for the number; these rules only fail when something is really untested.
+
+**Each environment has three identities, each allowed one job.** A deploy identity, trusted only by GitHub jobs running in that environment, may deploy into the environment's resource group and nowhere else. An app identity runs the API and may pull images from one repository only. A notifier identity runs the notifier: it may pull its own image, receive from its queue, read a user's e-mail address and send e-mail, nothing more. Both, like the other shared resources, are deployed by hand by an Owner, so a compromised pipeline can't give itself more rights.
+
+**Azure refuses what breaks the project's rules, through Azure Policy.** The templates keep resources in the two chosen regions, storage without shared keys or public access, the registry without an admin user or anonymous pull, Container Apps on HTTPS with a managed identity, and monitoring, Service Bus and Communication Services that only accept an Entra sign-in. A template can't stop a change made from the CLI or the portal, so one Azure Policy initiative, built from Microsoft's own definitions and assigned to each CivicGrant resource group, refuses anything that breaks these rules, wherever the request comes from. One exemption, written in the templates like the rules, lets the frontend's Static Web App sit in East US 2: Static Web Apps aren't offered in either region, and it only holds static files. A resource without the project's tags inherits them from its resource group. Azure Policy costs nothing for Azure resources.
+
+**The API scales to zero, and the first request after a quiet spell waits for it.** Five minutes after the last request no replica runs and the API costs nothing. The next request starts one and waits about 38 seconds (the median of three cold starts in December 2026): about 18 for Azure to place the replica, pull the 213 MB image (under 6 of those) and start the container, about 5.5 for the JVM and the Application Insights agent, about 11 for Spring, which connects to PostgreSQL, runs Flyway and starts Hibernate on half a vCPU, and a few more before the replica takes traffic. A startup probe every second took a few seconds off; a full vCPU didn't help, so the API went back to half. One replica kept warm would remove the wait, from 8 to 18 on weekdays through a scale rule or around the clock at Azure's idle rate, for about 6 to 9 euros a month after the free grant, more than the project's whole budget of 5. Only accounts in the project's own Entra tenant can sign in to the test environment, so nobody else would ever see the difference, and the frontend tells the user the service is starting while it waits.
+
+**Telemetry goes through Microsoft's Java agent, so there's no native image.** A GraalVM native image would start in well under a second, but Application Insights here only accepts an Entra sign-in, and Microsoft doesn't offer Entra authentication for telemetry from native apps. On the JVM, Microsoft recommends its Application Insights Java agent, which needs no code. The agent has a cost too: it adds itself to the JVM's boot class path, so the JDK's AOT cache can't hold the application's classes and Spring's part of the start can't shrink that way. OpenTelemetry 2.32 avoids that; Renovate proposes every new agent release, so the cache gets its try once an agent is built on it.
 
 ## Running it locally
 
@@ -115,24 +201,30 @@ Requirements: JDK 25 and Docker.
 
 ```bash
 ./mvnw clean install
-./mvnw -pl starter spring-boot:run -Dspring-boot.run.profiles=local
+./mvnw -pl app spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-The `local` profile starts PostgreSQL through `compose.yaml`, keeps its data between runs and loads demo data from `db/seed`. Tests don't use it: they run against a throwaway PostgreSQL started by Testcontainers.
+The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps their data between runs and loads demo data from `db/seed`. Tests don't use it: they run against a throwaway PostgreSQL and Azurite started by Testcontainers.
 
 ## Status
 
 - [x] Database schema
 - [x] Multi-module structure
-- [ ] Domain model and rules
-- [ ] OpenAPI contract
-- [ ] Applicant flow
-- [ ] Assessment and decision flow
-- [ ] Angular frontend
+- [x] Domain model and rules
+- [x] OpenAPI contract and Belgif error responses
+- [x] Applicant flow: funding calls, organisations, grant applications, supporting documents and submission
+- [x] Assessment and decision flow
+- [x] Funding calls opened by a programme manager
+- [x] Angular frontend
 - [x] CI pipeline: formatting, tests, SonarQube analysis and image publishing
+- [x] Branch protection and security scanning
 - [x] Container image
-- [x] Shared Azure infrastructure: registry and pipeline identity
-- [ ] Test environment
+- [x] Shared Azure infrastructure: registry, pipeline identity and PostgreSQL server
+- [x] Test environment, deployed by the pipeline on every push to develop
+- [x] Staff sign-in with Microsoft Entra ID: app registration, app roles and token validation
+- [x] Azure Policy guardrails on every CivicGrant resource group
+- [x] Observability: JSON logs with trace ids, business metrics, an alert on server errors and a monitoring workbook
+- [x] E-mail notifications to applicants: outbox, Service Bus and a notifier that scales from zero
 - [ ] Acceptance and production
 
 ## Out of scope
@@ -143,4 +235,3 @@ Things a real system would need, left out to keep the project finishable:
 - Private networking (VNet integration, private endpoints) and API Management.
 - Payments of approved grants.
 - Appeals against a decision.
-- Email delivery. Notifications are shown in the application.

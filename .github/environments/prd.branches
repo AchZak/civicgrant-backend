@@ -1,0 +1,6 @@
+# Branches whose workflow runs may deploy to the prd environment, one name or
+# pattern per line. Applied by .github/apply-settings.sh.
+#
+# main only: merging develop into main releases what tst already runs, and every
+# deployment still waits for a required reviewer's approval (prd.json).
+main

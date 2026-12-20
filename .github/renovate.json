@@ -9,6 +9,8 @@
   "baseBranchPatterns": ["develop"],
   "timezone": "Europe/Brussels",
   "labels": ["dependencies"],
+  "minimumReleaseAge": "14 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "packageRules": [
     {
       "description": "Our own modules are built here, not downloaded",
@@ -38,6 +40,40 @@
       "matchPackageNames": ["postgres"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "One pull request for the Azure API versions in the Bicep templates",
+      "matchManagers": ["bicep"],
+      "groupName": "azure api versions"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Testcontainers images in the tests, so they move with compose.yaml",
+      "managerFilePatterns": ["/src/test/java/.+\\.java$/"],
+      "matchStrings": ["DockerImageName\\.parse\\(\"(?<depName>[^\"]+):(?<currentValue>[^\"]+)\"\\)"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The Bicep CLI that ci.yaml installs",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["az bicep install --version v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "Azure/bicep",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The Application Insights agent the Dockerfile adds; its checksum is updated by hand, so the pull request stays red until then",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": [
+        "releases/download/(?<currentValue>\\d+\\.\\d+\\.\\d+)/applicationinsights-agent-",
+        "applicationinsights-agent-(?<currentValue>\\d+\\.\\d+\\.\\d+)\\.jar"
+      ],
+      "depNameTemplate": "microsoft/ApplicationInsights-Java",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }

@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: civicgrant
+
+  docker:
+    compose:
+      enabled: false
+
+  datasource:
+    hikari:
+      # Every connection works in the app's schema, so native SQL needs no schema prefix.
+      schema: civicgrant
+
+  servlet:
+    multipart:
+      # Spring's MB is 1024 × 1024 bytes, so a file may be exactly the domain's 10 MiB; anything bigger answers 413.
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+  flyway:
+    schemas: civicgrant
+    default-schema: civicgrant
+    create-schemas: true
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: civicgrant
+        # Jackson 3, as Spring Boot uses: Hibernate would pick Jackson 2 if it finds both.
+        type:
+          json_format_mapper: jackson3
+
+# On Azure the ingress terminates HTTPS: trust its X-Forwarded-* headers (private addresses only), so links say https.
+server:
+  request:
+    header:
+      forwarded:
+        strategy: web-server

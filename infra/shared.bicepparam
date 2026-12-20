@@ -1,32 +1,36 @@
-// ============================================================
-// PARAMETER VALUES FOR shared.bicep
-// ============================================================
-//
-// "using" names the template these values belong to, so the deploy command
-// only needs --parameters infra/shared.bicepparam, not --template-file.
-
 using 'shared.bicep'
 
-// Region of every shared resource. Belgium Central keeps the data in Belgium.
 param location = 'belgiumcentral'
 
-// Identifies this repository in the tokens GitHub signs for its workflow runs.
-// Format: repo:<owner>@<owner id>/<repository>@<repository id>.
-// The ids keep the subject valid if the owner or the repository is ever renamed.
-param githubSubjectPrefix = 'repo:AchZak@140258958/civicgrant@1422522301'
+// The names are part of the subject too: after a rename, copy sub_claim_prefix again from
+// gh api repos/AchZak/civicgrant-backend/actions/oidc/customization/sub
+param githubSubjectPrefix = 'repo:AchZak@140258958/civicgrant-backend@1422522301'
 
-// One federated credential per branch: pushes to these branches may log in and
-// push images. Pull requests never can.
+// Copied the same way, from gh api repos/AchZak/civicgrant-frontend/actions/oidc/customization/sub
+param frontendGithubSubjectPrefix = 'repo:AchZak@140258958/civicgrant-frontend@1469912800'
+
+// Static Web Apps aren't offered in Belgium or France Central, and West Europe refused this
+// subscription in November 2026. Only the site's metadata lives there.
+param frontendLocation = 'eastus2'
+
 param publishBranches = [
   'develop'
-  'main'
 ]
 
-// Standard is in the 12-month free services, Basic isn't.
-// Switch to Basic before the free services end.
+// Standard is in the 12-month free services, Basic isn't. Switch before they end.
 param registrySku = 'Standard'
 
-// Read from your shell when you deploy, so the address never lands in this public
-// repository. If the variable isn't set, the deployment stops with an error
-// instead of creating alerts that go nowhere.
 param budgetAlertEmail = readEnvironmentVariable('BUDGET_ALERT_EMAIL')
+
+// Same major as compose.yaml and the tests.
+param postgresVersion = '18'
+
+// Belgium Central had no capacity for B1ms in November 2026.
+param postgresLocation = 'francecentral'
+
+param environmentNames = [
+  'tst'
+  'prd'
+]
+
+param guardrailsEnforcementMode = 'Default'

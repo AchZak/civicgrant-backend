@@ -1,0 +1,9 @@
+# The tests never reach Azure: Graph and Communication Services are faked, Service Bus is the emulator.
+civicgrant:
+  notifier:
+    frontend-url: https://civicgrant.test
+    identity:
+      client-id: 00000000-0000-0000-0000-000000000000
+    email:
+      endpoint: https://civicgrant-test.communication.azure.com
+      sender-address: DoNotReply@civicgrant-test.azurecomm.net
