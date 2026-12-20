@@ -128,7 +128,6 @@ If you only have a few minutes, these files show how the pieces fit:
 | Communication Services | Sending the applicant's e-mails, from an Azure-managed domain |
 | Entra ID | Staff authentication and app roles |
 | Managed Identity | Passwordless access to PostgreSQL, Blob Storage, Service Bus and Communication Services |
-| Key Vault | The few secrets that can't be avoided |
 | Application Insights | Logs, metrics and request tracing |
 | Azure Policy | Refusing any resource that breaks the project's security and region rules |
 | Azure Monitor | Email alerts on server errors and on dead-lettered notifications, and a monitoring workbook per environment |
