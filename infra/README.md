@@ -14,6 +14,7 @@ infra/
 ├── entra.bicepparam
 ├── environment.bicep             one environment, deployed by the pipeline
 ├── environment.tst.bicepparam    its values for the test environment
+├── environment.prd.bicepparam    its values for production
 ├── modules/
 │   ├── shared/                   used by shared.bicep
 │   ├── entra/                    used by entra.bicep
@@ -23,7 +24,7 @@ infra/
 └── bicepconfig.json              linter rules and the Microsoft Graph extension
 ```
 
-A parameter file starts with the name of its template, so acc and prd will sit next to `environment.tst.bicepparam`. A module's folder is named after the entry point that uses it, so it also says who deploys it. That's why `modules/shared/` holds `environment-identities.bicep`: an environment's identities are created by the shared deployment, so the pipeline never creates the identity it logs in with.
+A parameter file starts with the name of its template, so `environment.prd.bicepparam` sits next to `environment.tst.bicepparam`. The two differ in their name and in the demo data, which only tst loads; every other value is read from GitHub variables, the repository's shared ones and the environment's own. A module's folder is named after the entry point that uses it, so it also says who deploys it. That's why `modules/shared/` holds `environment-identities.bicep`: an environment's identities are created by the shared deployment, so the pipeline never creates the identity it logs in with.
 
 ## Entry points
 
