@@ -1,6 +1,6 @@
 # Pull requests and pushes to develop or main are verified and build both images.
 # Pushes also push them to the registry as civicgrant:<sha> and civicgrant-notifier:<sha>,
-# and develop deploys to tst through deploy-environment.yaml.
+# and develop deploys those digests to tst through deploy-environment.yaml.
 name: CI
 
 on:
@@ -72,6 +72,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      app-image-digest: ${{ steps.app-image.outputs.digest }}
+      notifier-image-digest: ${{ steps.notifier-image.outputs.digest }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,6 +108,7 @@ jobs:
       # On pull requests there's no tag and no push: this only proves the images build.
       # Each image keeps its own cache scope, or the second export would replace the first.
       - name: Build and push API image
+        id: app-image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -117,6 +121,7 @@ jobs:
           cache-to: type=gha,scope=app,mode=max
 
       - name: Build and push notifier image
+        id: notifier-image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -129,6 +134,28 @@ jobs:
           cache-from: type=gha,scope=notifier
           cache-to: type=gha,scope=notifier,mode=max
 
+      # A tag can be pushed again; a digest always names the same bytes. The release
+      # to production will read this file from the develop run that deployed to tst.
+      - name: Record image digests
+        if: github.event_name == 'push'
+        env:
+          APP_IMAGE_DIGEST: ${{ steps.app-image.outputs.digest }}
+          NOTIFIER_IMAGE_DIGEST: ${{ steps.notifier-image.outputs.digest }}
+        run: |
+          jq --null-input \
+            --arg commit "$GITHUB_SHA" \
+            --arg app "$APP_IMAGE_DIGEST" \
+            --arg notifier "$NOTIFIER_IMAGE_DIGEST" \
+            '{commit: $commit, appImageDigest: $app, notifierImageDigest: $notifier}' | tee images.json
+
+      - name: Keep image digests
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images.json
+          retention-days: 90
+
   deploy-tst:
     name: Deploy to test
     needs: publish
@@ -140,4 +167,6 @@ jobs:
     with:
       environment: tst
       commit: ${{ github.sha }}
+      app-image-digest: ${{ needs.publish.outputs.app-image-digest }}
+      notifier-image-digest: ${{ needs.publish.outputs.notifier-image-digest }}
       deny-settings-mode: denyDelete

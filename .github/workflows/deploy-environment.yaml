@@ -10,7 +10,15 @@ on:
         type: string
         required: true
       commit:
-        description: Commit whose images run, the full SHA they're tagged with.
+        description: Full SHA of the commit the images were built from, shown on the stack.
+        type: string
+        required: true
+      app-image-digest:
+        description: Digest of the civicgrant image to run, sha256:<64 hex digits>.
+        type: string
+        required: true
+      notifier-image-digest:
+        description: Digest of the civicgrant-notifier image to run, sha256:<64 hex digits>.
         type: string
         required: true
       deny-settings-mode:
@@ -50,7 +58,8 @@ jobs:
       PARAMETERS_FILE: infra/environment.${{ inputs.environment }}.bicepparam
       COMMIT: ${{ inputs.commit }}
       DENY_SETTINGS_MODE: ${{ inputs.deny-settings-mode }}
-      IMAGE_TAG: ${{ inputs.commit }}
+      APP_IMAGE_DIGEST: ${{ inputs.app-image-digest }}
+      NOTIFIER_IMAGE_DIGEST: ${{ inputs.notifier-image-digest }}
       REGISTRY_LOGIN_SERVER: ${{ vars.REGISTRY_LOGIN_SERVER }}
       POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
       DOCUMENTS_ENDPOINT: ${{ vars.DOCUMENTS_ENDPOINT }}
@@ -80,6 +89,12 @@ jobs:
               missing=1
             fi
           done
+          for name in APP_IMAGE_DIGEST NOTIFIER_IMAGE_DIGEST; do
+            if [[ ! "${!name}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::$name '${!name}' isn't an image digest (sha256:<64 hex digits>)."
+              missing=1
+            fi
+          done
           exit "$missing"
 
       - name: Check out code
@@ -96,9 +111,16 @@ jobs:
       - name: Install Bicep
         run: az bicep install --version v0.49.2
 
-      # Same flags as Deploy, or the preview describes another deployment.
+      # Same flags as Deploy, or the preview describes another deployment. An environment's
+      # first deployment has no stack to compare with, so it gets no preview.
       - name: Preview changes
         run: |
+          stacks=$(az stack group list --resource-group "$RESOURCE_GROUP" --query "length([?name=='$STACK_NAME'])" --output tsv)
+          if [[ "$stacks" == "0" ]]; then
+            echo "### No preview for $ENVIRONMENT_NAME: the stack doesn't exist yet, so everything is new" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
           stack_id="/subscriptions/$(az account show --query id --output tsv)/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Resources/deploymentStacks/$STACK_NAME"
 
           az stack-whatif group create \

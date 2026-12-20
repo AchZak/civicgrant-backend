@@ -7,7 +7,8 @@ param location = 'francecentral'
 
 param loadDemoData = true
 
-param imageTag = readEnvironmentVariable('IMAGE_TAG')
+param appImageDigest = readEnvironmentVariable('APP_IMAGE_DIGEST')
+param notifierImageDigest = readEnvironmentVariable('NOTIFIER_IMAGE_DIGEST')
 param registryLoginServer = readEnvironmentVariable('REGISTRY_LOGIN_SERVER')
 param postgresHost = readEnvironmentVariable('POSTGRES_HOST')
 param documentsEndpoint = readEnvironmentVariable('DOCUMENTS_ENDPOINT')

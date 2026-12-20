@@ -9,8 +9,15 @@ param location string
 @description('Login server of the shared container registry: <name>.azurecr.io.')
 param registryLoginServer string
 
-@description('Tag of the image to run: the full SHA of the commit it was built from.')
-param imageTag string
+@description('Digest of the API image to run, sha256:<64 hex digits>, as CI pushed it.')
+@minLength(71)
+@maxLength(71)
+param appImageDigest string
+
+@description('Digest of the notifier image to run, sha256:<64 hex digits>, as CI pushed it.')
+@minLength(71)
+@maxLength(71)
+param notifierImageDigest string
 
 @description('Host name of the shared PostgreSQL server.')
 param postgresHost string
@@ -253,7 +260,7 @@ module containerApp 'modules/environment/container-app.bicep' = {
     tags: tags
     environmentId: containerAppEnvironment.outputs.id
     containerName: 'civicgrant'
-    image: '${registryLoginServer}/civicgrant:${imageTag}'
+    image: '${registryLoginServer}/civicgrant@${appImageDigest}'
     registryLoginServer: registryLoginServer
     identityId: appIdentityId
     environmentVariables: appSettings
@@ -277,7 +284,7 @@ module notifierApp 'modules/environment/container-app.bicep' = {
     tags: tags
     environmentId: containerAppEnvironment.outputs.id
     containerName: 'notifier'
-    image: '${registryLoginServer}/civicgrant-notifier:${imageTag}'
+    image: '${registryLoginServer}/civicgrant-notifier@${notifierImageDigest}'
     registryLoginServer: registryLoginServer
     identityId: notifierIdentityId
     externalIngress: false
