@@ -15,7 +15,6 @@ param frontendLocation = 'eastus2'
 
 param publishBranches = [
   'develop'
-  'main'
 ]
 
 // Standard is in the 12-month free services, Basic isn't. Switch before they end.

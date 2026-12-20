@@ -1,5 +1,5 @@
 # Deploys one Azure environment as a Deployment Stack, then checks the API's health and revision.
-# Called by CI for tst, so every environment is deployed by the same steps.
+# Called by CI for tst and by Release for prd, so every environment is deployed by the same steps.
 name: Deploy environment
 
 on:

@@ -1,11 +1,12 @@
-# Pull requests and pushes to develop or main are verified and build both images.
-# Pushes also push them to the registry as civicgrant:<sha> and civicgrant-notifier:<sha>,
-# and develop deploys those digests to tst through deploy-environment.yaml.
+# Pull requests into develop or main and pushes to develop are verified and build both images.
+# Pushes also push them to the registry as civicgrant:<sha> and civicgrant-notifier:<sha>
+# and deploy those digests to tst through deploy-environment.yaml. main builds nothing:
+# release.yaml promotes the digests tst runs.
 name: CI
 
 on:
   push:
-    branches: [ develop, main ]
+    branches: [ develop ]
   pull_request:
     branches: [ develop, main ]
 
@@ -13,7 +14,7 @@ permissions:
   contents: read
 
 # A new commit cancels a pull request's previous run; pushes are never cancelled,
-# so every commit on develop and main gets its image.
+# so every commit on develop gets its image.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -82,7 +83,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Azure trusts pushes to develop and main only: infra/modules/shared/pipeline-identity.bicep.
+      # Azure trusts pushes to develop only: infra/modules/shared/pipeline-identity.bicep.
       - name: Log in to Azure
         if: github.event_name == 'push'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -134,8 +135,8 @@ jobs:
           cache-from: type=gha,scope=notifier
           cache-to: type=gha,scope=notifier,mode=max
 
-      # A tag can be pushed again; a digest always names the same bytes. The release
-      # to production will read this file from the develop run that deployed to tst.
+      # A tag can be pushed again; a digest always names the same bytes. release.yaml
+      # reads this file from the develop run that deployed to tst.
       - name: Record image digests
         if: github.event_name == 'push'
         env:
