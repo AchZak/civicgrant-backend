@@ -12,6 +12,11 @@
     <artifactId>civicgrant-notifier</artifactId>
     <name>CivicGrant :: Notifier</name>
 
+    <!-- app's aggregate report only holds app and its dependencies, so the notifier reads its own -->
+    <properties>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+    </properties>
+
     <!-- Its own application and image: it shares the message contract with the API, not the code -->
     <dependencies>
         <dependency>
