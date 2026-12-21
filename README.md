@@ -152,13 +152,16 @@ flowchart LR
     gha -->|"deploys a Deployment Stack"| aca
 ```
 
-All infrastructure is defined in Bicep: [infra/README.md](infra/README.md) shows what each template creates and who deploys it. GitHub Actions builds one image per commit and promotes it through three environments:
+All infrastructure is defined in Bicep: [infra/README.md](infra/README.md) shows what each template creates and who deploys it. GitHub Actions builds the API's and the notifier's images once, for each commit on `develop`, and promotes them:
 
-| Trigger | Environment |
-|---|---|
-| Push to `develop` | Test |
-| Push to `main` | Acceptance |
-| Manual approval after acceptance | Production, with the same image |
+| Stage (OTAP) | Where | How it gets there |
+|---|---|---|
+| Ontwikkeling | Local: Docker Compose and Testcontainers; the frontend against a mocked API, with the Playwright journeys | Every change, before a push |
+| Test | `tst` | Every push to `develop`, after the checks |
+| Acceptatie | None, on purpose | |
+| Productie | `prd` | Merging `develop` into `main`, then a manual approval; the same images that ran on `tst`, never rebuilt |
+
+There's no acceptance environment. It would run the same images on the same infrastructure as test, and there's nobody but me to accept anything, so it would add a deploy to every change and tell me nothing new. What matters is that production only gets what test already ran.
 
 The pipeline authenticates to Azure with workload identity federation, so there are no stored credentials anywhere, including in CI.
 
@@ -188,9 +191,11 @@ The choices that shape the code and the Azure setup most.
 
 **Each environment has three identities, each allowed one job.** A deploy identity, trusted only by GitHub jobs running in that environment, may deploy into the environment's resource group and nowhere else. An app identity runs the API and may pull images from one repository only. A notifier identity runs the notifier: it may pull its own image, receive from its queue, read a user's e-mail address and send e-mail, nothing more. Both, like the other shared resources, are deployed by hand by an Owner, so a compromised pipeline can't give itself more rights.
 
+**All environments share one subscription, and production is kept apart inside it.** A company would usually give production a subscription of its own. Here that would mostly double the fixed costs: the free services cover one small PostgreSQL server for a year, and a second one alone would cost about 18 dollars a month, more than three times the project's budget. So the registry, the PostgreSQL server, the documents storage account and the Service Bus namespace are shared, and each environment gets its own database, blob container and queue inside them, which only that environment's identities may use. Everything else sits in the environment's own resource group, deployed only by its own deploy identity, and production's deployment waits for a manual approval. Production's Deployment Stack also denies every change and deletion made outside the pipeline, Owners included. One budget of 5 euros watches the whole subscription and alerts from the first euro.
+
 **Azure refuses what breaks the project's rules, through Azure Policy.** The templates keep resources in the two chosen regions, storage without shared keys or public access, the registry without an admin user or anonymous pull, Container Apps on HTTPS with a managed identity, and monitoring, Service Bus and Communication Services that only accept an Entra sign-in. A template can't stop a change made from the CLI or the portal, so one Azure Policy initiative, built from Microsoft's own definitions and assigned to each CivicGrant resource group, refuses anything that breaks these rules, wherever the request comes from. One exemption, written in the templates like the rules, lets the frontend's Static Web App sit in East US 2: Static Web Apps aren't offered in either region, and it only holds static files. A resource without the project's tags inherits them from its resource group. Azure Policy costs nothing for Azure resources.
 
-**The API scales to zero, and the first request after a quiet spell waits for it.** Five minutes after the last request no replica runs and the API costs nothing. The next request starts one and waits about 38 seconds (the median of three cold starts in December 2026): about 18 for Azure to place the replica, pull the 213 MB image (under 6 of those) and start the container, about 5.5 for the JVM and the Application Insights agent, about 11 for Spring, which connects to PostgreSQL, runs Flyway and starts Hibernate on half a vCPU, and a few more before the replica takes traffic. A startup probe every second took a few seconds off; a full vCPU didn't help, so the API went back to half. One replica kept warm would remove the wait, from 8 to 18 on weekdays through a scale rule or around the clock at Azure's idle rate, for about 6 to 9 euros a month after the free grant, more than the project's whole budget of 5. Only accounts in the project's own Entra tenant can sign in to the test environment, so nobody else would ever see the difference, and the frontend tells the user the service is starting while it waits.
+**The API scales to zero, and the first request after a quiet spell waits for it.** Five minutes after the last request no replica runs and the API costs nothing. The next request starts one and waits about 38 seconds (the median of three cold starts in December 2026): about 18 for Azure to place the replica, pull the 213 MB image (under 6 of those) and start the container, about 5.5 for the JVM and the Application Insights agent, about 11 for Spring, which connects to PostgreSQL, runs Flyway and starts Hibernate on half a vCPU, and a few more before the replica takes traffic. A startup probe every second took a few seconds off; a full vCPU didn't help, so the API went back to half. One replica kept warm would remove the wait, from 8 to 18 on weekdays through a scale rule or around the clock at Azure's idle rate, for about 6 to 9 euros a month after the free grant, more than the project's whole budget of 5. Only accounts in the project's own Entra tenant can sign in to either environment, so nobody else would ever see the difference, and the frontend tells the user the service is starting while it waits.
 
 **Telemetry goes through Microsoft's Java agent, so there's no native image.** A GraalVM native image would start in well under a second, but Application Insights here only accepts an Entra sign-in, and Microsoft doesn't offer Entra authentication for telemetry from native apps. On the JVM, Microsoft recommends its Application Insights Java agent, which needs no code. The agent has a cost too: it adds itself to the JVM's boot class path, so the JDK's AOT cache can't hold the application's classes and Spring's part of the start can't shrink that way. OpenTelemetry 2.32 avoids that; Renovate proposes every new agent release, so the cache gets its try once an agent is built on it.
 
@@ -224,7 +229,7 @@ The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps 
 - [x] Azure Policy guardrails on every CivicGrant resource group
 - [x] Observability: JSON logs with trace ids, business metrics, an alert on server errors and a monitoring workbook
 - [x] E-mail notifications to applicants: outbox, Service Bus and a notifier that scales from zero
-- [ ] Acceptance and production
+- [x] Production, released from test after a manual approval
 
 ## Out of scope
 
