@@ -48,6 +48,7 @@
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.organization>achzak</sonar.organization>
         <sonar.projectKey>AchZak_civicgrant-backend</sonar.projectKey>
+        <sonar.projectName>civicgrant-backend</sonar.projectName>
         <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/app/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
