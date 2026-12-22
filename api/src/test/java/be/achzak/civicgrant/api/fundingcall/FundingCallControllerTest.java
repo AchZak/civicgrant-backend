@@ -18,6 +18,7 @@ import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCall
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.domain.BudgetEnvelope;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallAnnouncement;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
@@ -64,6 +65,9 @@ class FundingCallControllerTest {
         private final OpenFundingCallCommand command = new OpenFundingCallCommand(
                 new FundingCallReference("GRN-2027"),
                 new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                new LocalizedText(
+                        "Groene daken op verenigingsgebouwen.", "Des toitures vertes sur les locaux associatifs."),
+                List.of(new LocalizedText("Het gebouw staat in Brussel.", "Le bâtiment se trouve à Bruxelles.")),
                 new SubmissionPeriod(NEW_CALL_OPENS_AT, NEW_CALL_CLOSES_AT),
                 euros("80000.00"),
                 euros("20000.00"),
@@ -76,7 +80,7 @@ class FundingCallControllerTest {
             FundingCall opened = FundingCall.restore(
                     FundingCallId.generate(),
                     new FundingCallReference("GRN-2027"),
-                    command.title(),
+                    FundingCallAnnouncement.of(command.title(), command.purpose(), command.conditions()),
                     command.submissionPeriod(),
                     BudgetEnvelope.unspent(euros("80000.00"), euros("20000.00")),
                     0,
@@ -166,6 +170,8 @@ class FundingCallControllerTest {
                             {
                               "reference": "%s",
                               "title": {"nl": "Groene daken 2027", "fr": "Toitures vertes 2027"},
+                              "purpose": {"nl": "Groene daken op verenigingsgebouwen.", "fr": "Des toitures vertes sur les locaux associatifs."},
+                              "conditions": [{"nl": "Het gebouw staat in Brussel.", "fr": "Le bâtiment se trouve à Bruxelles."}],
                               "opensAt": "%s",
                               "closesAt": "%s",
                               "totalBudget": 80000.00,
@@ -323,13 +329,33 @@ class FundingCallControllerTest {
         // then
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.reference").asString().isEqualTo("NBH-2026");
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.purpose.nl")
+                .asString()
+                .isEqualTo("Projecten die buren samenbrengen.");
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.conditions[0].id")
+                .asString()
+                .isEqualTo(fundingCall.conditions().getFirst().id().value().toString());
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.conditions[0].text.fr")
+                .asString()
+                .isEqualTo("Le projet se déroule à Bruxelles.");
     }
 
     private static FundingCall fundingCall() {
         return FundingCall.restore(
                 FundingCallId.generate(),
                 new FundingCallReference("NBH-2026"),
-                new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+                FundingCallAnnouncement.of(
+                        new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+                        new LocalizedText(
+                                "Projecten die buren samenbrengen.", "Des projets qui rapprochent les voisins."),
+                        List.of(new LocalizedText(
+                                "Het project vindt plaats in Brussel.", "Le projet se déroule à Bruxelles."))),
                 new SubmissionPeriod(Instant.parse("2026-03-01T08:00:00Z"), CLOSES_AT),
                 new BudgetEnvelope(euros("50000.00"), euros("12500.00"), euros("15000.00")),
                 0,

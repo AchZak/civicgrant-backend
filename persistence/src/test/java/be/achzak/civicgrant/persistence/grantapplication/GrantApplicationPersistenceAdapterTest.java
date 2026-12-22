@@ -110,9 +110,10 @@ class GrantApplicationPersistenceAdapterTest {
     @BeforeEach
     void storeTheFundingCallAndOrganisationItRefersTo() {
         jdbc.sql("""
-                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, opens_at, closes_at,
-                            total_budget, committed_amount, max_amount_per_application, version, created_at)
+                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, purpose_nl, purpose_fr,
+                            opens_at, closes_at, total_budget, committed_amount, max_amount_per_application, version, created_at)
                         VALUES (:id, 'NBH-2026', 'Buurtprojecten 2026', 'Projets de quartier 2026',
+                            'Projecten voor de buurt.', 'Des projets pour le quartier.',
                             '2026-01-15T00:00:00Z', '2026-12-31T23:00:00Z', 50000.00, 0.00, 15000.00, 0,
                             '2026-01-10T09:00:00Z')
                         """).param("id", FUNDING_CALL_ID.value()).update();

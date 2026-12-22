@@ -2,7 +2,6 @@ package be.achzak.civicgrant.core.fundingcall.domain;
 
 import static be.achzak.civicgrant.core.common.domain.error.CommonErrorCode.GRANTED_AMOUNT_NOT_POSITIVE;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode.FUNDING_CALL_ALREADY_CLOSED;
-import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode.FUNDING_CALL_TITLE_TOO_LONG;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode.GRANT_EXCEEDS_REMAINING_BUDGET;
 
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
@@ -18,11 +17,9 @@ import java.util.List;
 
 public final class FundingCall {
 
-    private static final int MAX_TITLE_LENGTH = 200;
-
     private final FundingCallId id;
     private final FundingCallReference reference;
-    private final LocalizedText title;
+    private final FundingCallAnnouncement announcement;
     private final SubmissionPeriod submissionPeriod;
     private BudgetEnvelope budget;
     private final long version;
@@ -32,14 +29,14 @@ public final class FundingCall {
     private FundingCall(
             FundingCallId id,
             FundingCallReference reference,
-            LocalizedText title,
+            FundingCallAnnouncement announcement,
             SubmissionPeriod submissionPeriod,
             BudgetEnvelope budget,
             long version,
             Instant createdAt) {
         this.id = id;
         this.reference = reference;
-        this.title = title;
+        this.announcement = announcement;
         this.submissionPeriod = submissionPeriod;
         this.budget = budget;
         this.version = version;
@@ -48,7 +45,7 @@ public final class FundingCall {
 
     public static FundingCall create(
             FundingCallReference reference,
-            LocalizedText title,
+            FundingCallAnnouncement announcement,
             SubmissionPeriod submissionPeriod,
             Money totalBudget,
             Money capPerApplication,
@@ -59,32 +56,22 @@ public final class FundingCall {
                     FUNDING_CALL_ALREADY_CLOSED, "A new funding call closes in the future");
         }
         BudgetEnvelope budget = BudgetEnvelope.unspent(totalBudget, capPerApplication);
-        FundingCall fundingCall = new FundingCall(
-                FundingCallId.generate(), reference, validTitle(title), submissionPeriod, budget, 0, now);
+        FundingCall fundingCall =
+                new FundingCall(FundingCallId.generate(), reference, announcement, submissionPeriod, budget, 0, now);
         fundingCall.events.add(
                 new FundingCallOpened(fundingCall.id, fundingCall.reference, budget.total(), openedBy.id(), now));
         return fundingCall;
     }
 
-    private static LocalizedText validTitle(LocalizedText title) {
-        LocalizedText stripped =
-                new LocalizedText(title.nl().strip(), title.fr().strip());
-        if (stripped.nl().length() > MAX_TITLE_LENGTH || stripped.fr().length() > MAX_TITLE_LENGTH) {
-            throw new BusinessRuleViolationException(
-                    FUNDING_CALL_TITLE_TOO_LONG, "A funding call title exceeds " + MAX_TITLE_LENGTH + " characters");
-        }
-        return stripped;
-    }
-
     public static FundingCall restore(
             FundingCallId id,
             FundingCallReference reference,
-            LocalizedText title,
+            FundingCallAnnouncement announcement,
             SubmissionPeriod submissionPeriod,
             BudgetEnvelope budget,
             long version,
             Instant createdAt) {
-        return new FundingCall(id, reference, title, submissionPeriod, budget, version, createdAt);
+        return new FundingCall(id, reference, announcement, submissionPeriod, budget, version, createdAt);
     }
 
     public void commitGrant(Money amount, Actor decidedBy, Instant now) {
@@ -129,7 +116,15 @@ public final class FundingCall {
     }
 
     public LocalizedText title() {
-        return title;
+        return announcement.title();
+    }
+
+    public LocalizedText purpose() {
+        return announcement.purpose();
+    }
+
+    public List<EligibilityCondition> conditions() {
+        return announcement.conditions();
     }
 
     public SubmissionPeriod submissionPeriod() {

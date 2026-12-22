@@ -43,6 +43,8 @@ class FundingCallWiringTest {
         OpenFundingCallCommand opening = new OpenFundingCallCommand(
                 new FundingCallReference("GRN-WIRING"),
                 new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                new LocalizedText("Groene daken.", "Des toitures vertes."),
+                List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),
                 new SubmissionPeriod(opensAt, opensAt.plus(Duration.ofDays(90))),
                 euros("80000.00"),
                 euros("20000.00"),
@@ -84,6 +86,8 @@ class FundingCallWiringTest {
         OpenFundingCallCommand opening = new OpenFundingCallCommand(
                 new FundingCallReference("GRN-AUDIT"),
                 new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                new LocalizedText("Groene daken.", "Des toitures vertes."),
+                List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),
                 new SubmissionPeriod(opensAt, opensAt.plus(Duration.ofDays(90))),
                 euros("80000.00"),
                 euros("20000.00"),

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -85,7 +85,9 @@ paths:
         submit from `opensAt` on, which may already have passed.
 
         Problems: 400 `fundingCallReferenceInvalid`, `translationMissing`,
-        `fundingCallTitleTooLong`, `submissionPeriodClosesBeforeOpening`,
+        `fundingCallTitleTooLong`, `fundingCallPurposeTooLong`,
+        `eligibilityConditionRequired`, `tooManyEligibilityConditions`,
+        `eligibilityConditionTooLong`, `submissionPeriodClosesBeforeOpening`,
         `fundingCallAlreadyClosed`, `totalBudgetNotPositive`,
         `capPerApplicationNotPositive`, `capPerApplicationExceedsBudget`;
         409 `fundingCallReferenceTaken`.
@@ -906,7 +908,7 @@ components:
         A time-boxed call for projects with a fixed budget. The committed budget is the
         sum of the amounts granted so far; the remaining budget is the total minus it.
       type: object
-      required: [id, reference, title, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
+      required: [id, reference, title, purpose, conditions, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
       properties:
         id:
           type: string
@@ -916,6 +918,13 @@ components:
           example: CALL-2026-01
         title:
           $ref: '#/components/schemas/LocalizedText'
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        conditions:
+          description: What an application must meet to be eligible, in the order the call gives them
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibilityCondition'
         opensAt:
           type: string
           format: date-time
@@ -931,6 +940,17 @@ components:
         remainingBudget:
           $ref: '#/components/schemas/Amount'
 
+    EligibilityCondition:
+      description: One condition an application must meet to be eligible for the funding call
+      type: object
+      required: [id, text]
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          $ref: '#/components/schemas/LocalizedText'
+
     FundingCallStatus:
       description: |
         Where a funding call's submission period stands at a given moment: UPCOMING
@@ -941,10 +961,11 @@ components:
 
     OpenFundingCallRequest:
       description: |
-        The funding call to open. Titles are measured after removing leading and
-        trailing spaces, and hold at most 200 characters in each language.
+        The funding call to open. Texts are measured after removing leading and
+        trailing spaces. In each language a title holds at most 200 characters, the
+        purpose 2000 and a condition 500.
       type: object
-      required: [reference, title, opensAt, closesAt, totalBudget, maxAmountPerApplication]
+      required: [reference, title, purpose, conditions, opensAt, closesAt, totalBudget, maxAmountPerApplication]
       properties:
         reference:
           description: |
@@ -956,6 +977,13 @@ components:
           example: GRN-2027
         title:
           $ref: '#/components/schemas/LocalizedText'
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        conditions:
+          description: One to ten conditions an application must meet to be eligible
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalizedText'
         opensAt:
           description: From when applications can be submitted
           type: string

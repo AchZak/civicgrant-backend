@@ -115,32 +115,41 @@ class FundingCallTest {
         // The aggregate only records who opened the call; the use case checks the role.
         private static final Actor OPENED_BY = actor("programme-manager-1");
         private static final FundingCallReference REFERENCE = new FundingCallReference("GRN-2027");
-        private static final LocalizedText TITLE = new LocalizedText("Groene daken 2027", "Toitures vertes 2027");
+        private static final FundingCallAnnouncement ANNOUNCEMENT = FundingCallAnnouncement.of(
+                new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                new LocalizedText(
+                        "Groene daken op verenigingsgebouwen.", "Des toitures vertes sur les locaux associatifs."),
+                List.of(new LocalizedText("Het gebouw staat in Brussel.", "Le bâtiment se trouve à Bruxelles.")));
         private static final SubmissionPeriod PERIOD =
                 new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120)));
 
-        private static FundingCall open(LocalizedText title, SubmissionPeriod period) {
-            return FundingCall.create(REFERENCE, title, period, euros("80000.00"), euros("20000.00"), OPENED_BY, NOW);
+        private static FundingCall open(SubmissionPeriod period) {
+            return FundingCall.create(
+                    REFERENCE, ANNOUNCEMENT, period, euros("80000.00"), euros("20000.00"), OPENED_BY, NOW);
         }
 
         @Test
-        @DisplayName("opens an unspent call, stored for the first time, with the trimmed titles")
-        void opensAnUnspentCallWithTheTrimmedTitles() {
+        @DisplayName("opens an unspent call, stored for the first time, with its announcement")
+        void opensAnUnspentCallWithItsAnnouncement() {
             // when
-            FundingCall call = open(new LocalizedText(" Groene daken 2027 ", "Toitures vertes 2027  "), PERIOD);
+            FundingCall call = open(PERIOD);
 
             // then
             assertThat(call)
                     .extracting(
                             FundingCall::reference,
                             FundingCall::title,
+                            FundingCall::purpose,
+                            FundingCall::conditions,
                             FundingCall::submissionPeriod,
                             FundingCall::budget,
                             FundingCall::version,
                             FundingCall::createdAt)
                     .containsExactly(
                             REFERENCE,
-                            TITLE,
+                            ANNOUNCEMENT.title(),
+                            ANNOUNCEMENT.purpose(),
+                            ANNOUNCEMENT.conditions(),
                             PERIOD,
                             new BudgetEnvelope(euros("80000.00"), Money.ZERO, euros("20000.00")),
                             0L,
@@ -151,7 +160,7 @@ class FundingCallTest {
         @DisplayName("records FundingCallOpened with the reference, the total budget, the actor and the moment")
         void recordsFundingCallOpened() {
             // when
-            FundingCall call = open(TITLE, PERIOD);
+            FundingCall call = open(PERIOD);
 
             // then
             assertThat(call.pullEvents())
@@ -166,7 +175,7 @@ class FundingCallTest {
             SubmissionPeriod openNow = new SubmissionPeriod(NOW.minus(Duration.ofDays(1)), NOW.plusSeconds(1));
 
             // when
-            FundingCall call = open(TITLE, openNow);
+            FundingCall call = open(openNow);
 
             // then
             assertThat(call.isOpenAt(NOW)).isTrue();
@@ -179,53 +188,18 @@ class FundingCallTest {
             SubmissionPeriod closingNow = new SubmissionPeriod(NOW.minus(Duration.ofDays(30)), NOW);
 
             // when
-            Throwable thrown = catchThrowable(() -> open(TITLE, closingNow));
+            Throwable thrown = catchThrowable(() -> open(closingNow));
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("FUNDING_CALL_ALREADY_CLOSED");
         }
 
         @Test
-        @DisplayName("allows titles of exactly 200 characters after trimming")
-        void allowsTitlesOfExactly200CharactersAfterTrimming() {
-            // given
-            LocalizedText longest = new LocalizedText(" " + "d".repeat(200) + " ", "f".repeat(200));
-
-            // when
-            FundingCall call = open(longest, PERIOD);
-
-            // then
-            assertThat(call.title()).isEqualTo(new LocalizedText("d".repeat(200), "f".repeat(200)));
-        }
-
-        @Test
-        @DisplayName("rejects a Dutch title of 201 characters")
-        void rejectsDutchTitleOf201Characters() {
-            // when
-            Throwable thrown =
-                    catchThrowable(() -> open(new LocalizedText("d".repeat(201), "Toitures vertes 2027"), PERIOD));
-
-            // then
-            assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("FUNDING_CALL_TITLE_TOO_LONG");
-        }
-
-        @Test
-        @DisplayName("rejects a French title of 201 characters")
-        void rejectsFrenchTitleOf201Characters() {
-            // when
-            Throwable thrown =
-                    catchThrowable(() -> open(new LocalizedText("Groene daken 2027", "f".repeat(201)), PERIOD));
-
-            // then
-            assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("FUNDING_CALL_TITLE_TOO_LONG");
-        }
-
-        @Test
         @DisplayName("rejects a cap per application above the total budget")
         void rejectsCapPerApplicationAboveTheTotalBudget() {
             // when
-            Throwable thrown = catchThrowable(() ->
-                    FundingCall.create(REFERENCE, TITLE, PERIOD, euros("20000.00"), euros("20000.01"), OPENED_BY, NOW));
+            Throwable thrown = catchThrowable(() -> FundingCall.create(
+                    REFERENCE, ANNOUNCEMENT, PERIOD, euros("20000.00"), euros("20000.01"), OPENED_BY, NOW));
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("CAP_PER_APPLICATION_EXCEEDS_BUDGET");

@@ -59,11 +59,16 @@ class WiringFixtures {
     FundingCallId anOpenFundingCall(String reference) {
         FundingCallId id = new FundingCallId(UUID.randomUUID());
         jdbc.sql("""
-                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, opens_at, closes_at,
-                            total_budget, committed_amount, max_amount_per_application, version, created_at)
+                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, purpose_nl, purpose_fr,
+                            opens_at, closes_at, total_budget, committed_amount, max_amount_per_application, version, created_at)
                         VALUES (:id, :reference, 'Buurtprojecten', 'Projets de quartier',
+                            'Projecten voor de buurt.', 'Des projets pour le quartier.',
                             now() - interval '1 day', now() + interval '30 days', 50000.00, 0.00, 15000.00, 0, now())
                         """).param("id", id.value()).param("reference", reference).update();
+        jdbc.sql("""
+                        INSERT INTO civicgrant.eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
+                        VALUES (gen_random_uuid(), :id, 0, 'Iedereen is welkom.', 'Tout le monde est bienvenu.')
+                        """).param("id", id.value()).update();
         return id;
     }
 

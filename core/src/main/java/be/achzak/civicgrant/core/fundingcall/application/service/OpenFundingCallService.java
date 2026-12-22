@@ -6,6 +6,7 @@ import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCall
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallAnnouncement;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,7 @@ public class OpenFundingCallService implements OpenFundingCallUseCase {
         command.actor().requireAnyRole(Role.PROGRAMME_MANAGER);
         FundingCall fundingCall = FundingCall.create(
                 command.reference(),
-                command.title(),
+                FundingCallAnnouncement.of(command.title(), command.purpose(), command.conditions()),
                 command.submissionPeriod(),
                 command.totalBudget(),
                 command.capPerApplication(),

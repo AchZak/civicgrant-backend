@@ -6,11 +6,17 @@ import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.Money;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 public final class FundingCallBuilder {
 
     public static final Instant OPENS_AT = Instant.parse("2026-03-01T08:00:00Z");
     public static final Instant CLOSES_AT = Instant.parse("2026-06-30T22:00:00Z");
+
+    private static final FundingCallAnnouncement ANNOUNCEMENT = FundingCallAnnouncement.of(
+            new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+            new LocalizedText("Projecten die buren samenbrengen.", "Des projets qui rapprochent les voisins."),
+            List.of(new LocalizedText("Het project vindt plaats in Brussel.", "Le projet se déroule à Bruxelles.")));
 
     private FundingCallId id = FundingCallId.generate();
     private String reference = "NBH-2026";
@@ -61,7 +67,7 @@ public final class FundingCallBuilder {
         return FundingCall.restore(
                 id,
                 new FundingCallReference(reference),
-                new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+                ANNOUNCEMENT,
                 new SubmissionPeriod(opensAt, closesAt),
                 new BudgetEnvelope(totalBudget, committed, capPerApplication),
                 0,

@@ -122,6 +122,8 @@ class UseCaseAccessTest {
                             .open(new OpenFundingCallCommand(
                                     new FundingCallReference("GRN-2027"),
                                     new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                                    new LocalizedText("Groene daken.", "Des toitures vertes."),
+                                    List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),
                                     new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120))),
                                     euros("80000.00"),
                                     euros("20000.00"),

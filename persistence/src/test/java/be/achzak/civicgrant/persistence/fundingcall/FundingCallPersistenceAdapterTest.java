@@ -11,7 +11,9 @@ import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.BudgetEnvelope;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityCondition;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallAnnouncement;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
@@ -240,7 +242,7 @@ class FundingCallPersistenceAdapterTest {
         return FundingCall.restore(
                 FundingCallId.generate(),
                 new FundingCallReference(reference),
-                new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+                announcement("Buurtprojecten 2026", "Projets de quartier 2026"),
                 new SubmissionPeriod(opensAt, closesAt),
                 new BudgetEnvelope(euros("50000.00"), euros("12500.00"), euros("15000.00")),
                 3,
@@ -251,24 +253,35 @@ class FundingCallPersistenceAdapterTest {
         return FundingCall.restore(
                 FundingCallId.generate(),
                 new FundingCallReference(reference),
-                new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                announcement("Groene daken 2027", "Toitures vertes 2027"),
                 new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120))),
                 new BudgetEnvelope(euros("80000.00"), euros("0.00"), euros("20000.00")),
                 0,
                 NOW);
     }
 
+    private static FundingCallAnnouncement announcement(String titleNl, String titleFr) {
+        return FundingCallAnnouncement.of(
+                new LocalizedText(titleNl, titleFr),
+                new LocalizedText("Projecten voor de buurt.", "Des projets pour le quartier."),
+                List.of(
+                        new LocalizedText("Het project vindt plaats in Brussel.", "Le projet se déroule à Bruxelles."),
+                        new LocalizedText("Iedereen is welkom.", "Tout le monde est bienvenu.")));
+    }
+
     private void insert(FundingCall fundingCall) {
         jdbc.sql("""
-                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, opens_at, closes_at,
-                            total_budget, committed_amount, max_amount_per_application, version, created_at)
-                        VALUES (:id, :reference, :titleNl, :titleFr, :opensAt, :closesAt,
-                            :totalBudget, :committedAmount, :maxAmountPerApplication, :version, :createdAt)
+                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, purpose_nl, purpose_fr,
+                            opens_at, closes_at, total_budget, committed_amount, max_amount_per_application, version, created_at)
+                        VALUES (:id, :reference, :titleNl, :titleFr, :purposeNl, :purposeFr,
+                            :opensAt, :closesAt, :totalBudget, :committedAmount, :maxAmountPerApplication, :version, :createdAt)
                         """)
                 .param("id", fundingCall.id().value())
                 .param("reference", fundingCall.reference().value())
                 .param("titleNl", fundingCall.title().nl())
                 .param("titleFr", fundingCall.title().fr())
+                .param("purposeNl", fundingCall.purpose().nl())
+                .param("purposeFr", fundingCall.purpose().fr())
                 .param("opensAt", utc(fundingCall.submissionPeriod().opensAt()))
                 .param("closesAt", utc(fundingCall.submissionPeriod().closesAt()))
                 .param("totalBudget", fundingCall.budget().total().amount())
@@ -278,6 +291,23 @@ class FundingCallPersistenceAdapterTest {
                         fundingCall.budget().capPerApplication().amount())
                 .param("version", fundingCall.version())
                 .param("createdAt", utc(fundingCall.createdAt()))
+                .update();
+        // Last one first, so a load that ignores the position gets them in the wrong order.
+        for (int position = fundingCall.conditions().size() - 1; position >= 0; position--) {
+            insert(fundingCall.conditions().get(position), position, fundingCall.id());
+        }
+    }
+
+    private void insert(EligibilityCondition condition, int position, FundingCallId fundingCallId) {
+        jdbc.sql("""
+                        INSERT INTO civicgrant.eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
+                        VALUES (:id, :fundingCallId, :position, :textNl, :textFr)
+                        """)
+                .param("id", condition.id().value())
+                .param("fundingCallId", fundingCallId.value())
+                .param("position", position)
+                .param("textNl", condition.text().nl())
+                .param("textFr", condition.text().fr())
                 .update();
     }
 

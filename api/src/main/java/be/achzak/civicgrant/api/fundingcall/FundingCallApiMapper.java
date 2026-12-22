@@ -2,6 +2,7 @@ package be.achzak.civicgrant.api.fundingcall;
 
 import static java.time.ZoneOffset.UTC;
 
+import be.achzak.civicgrant.api.generated.model.EligibilityConditionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallCollectionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallStatusDto;
@@ -12,6 +13,7 @@ import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityCondition;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
@@ -26,7 +28,11 @@ final class FundingCallApiMapper {
     static OpenFundingCallCommand toCommand(OpenFundingCallRequestDto request, Actor actor) {
         return new OpenFundingCallCommand(
                 FundingCallReference.parse(request.getReference()),
-                new LocalizedText(request.getTitle().getNl(), request.getTitle().getFr()),
+                toDomain(request.getTitle()),
+                toDomain(request.getPurpose()),
+                request.getConditions().stream()
+                        .map(FundingCallApiMapper::toDomain)
+                        .toList(),
                 new SubmissionPeriod(
                         request.getOpensAt().toInstant(), request.getClosesAt().toInstant()),
                 new Money(request.getTotalBudget()),
@@ -52,12 +58,24 @@ final class FundingCallApiMapper {
                 fundingCall.id().value(),
                 fundingCall.reference().value(),
                 toDto(fundingCall.title()),
+                toDto(fundingCall.purpose()),
+                fundingCall.conditions().stream()
+                        .map(FundingCallApiMapper::toDto)
+                        .toList(),
                 fundingCall.submissionPeriod().opensAt().atOffset(UTC),
                 fundingCall.submissionPeriod().closesAt().atOffset(UTC),
                 fundingCall.budget().capPerApplication().amount(),
                 fundingCall.budget().total().amount(),
                 fundingCall.budget().committed().amount(),
                 fundingCall.budget().remaining().amount());
+    }
+
+    private static EligibilityConditionDto toDto(EligibilityCondition condition) {
+        return new EligibilityConditionDto(condition.id().value(), toDto(condition.text()));
+    }
+
+    private static LocalizedText toDomain(LocalizedTextDto text) {
+        return new LocalizedText(text.getNl(), text.getFr());
     }
 
     private static LocalizedTextDto toDto(LocalizedText text) {

@@ -11,13 +11,15 @@ interface FundingCallJpaRepository extends Repository<FundingCallJpaEntity, UUID
 
     Optional<FundingCallJpaEntity> findById(UUID id);
 
-    @Query("select fundingCall from FundingCallJpaEntity fundingCall where fundingCall.opensAt > :moment")
+    @Query("select fundingCall from FundingCallJpaEntity fundingCall left join fetch fundingCall.conditions"
+            + " where fundingCall.opensAt > :moment")
     List<FundingCallJpaEntity> findUpcomingAt(Instant moment);
 
-    @Query("select fundingCall from FundingCallJpaEntity fundingCall"
+    @Query("select fundingCall from FundingCallJpaEntity fundingCall left join fetch fundingCall.conditions"
             + " where fundingCall.opensAt <= :moment and fundingCall.closesAt > :moment")
     List<FundingCallJpaEntity> findOpenAt(Instant moment);
 
-    @Query("select fundingCall from FundingCallJpaEntity fundingCall where fundingCall.closesAt <= :moment")
+    @Query("select fundingCall from FundingCallJpaEntity fundingCall left join fetch fundingCall.conditions"
+            + " where fundingCall.closesAt <= :moment")
     List<FundingCallJpaEntity> findClosedAt(Instant moment);
 }
