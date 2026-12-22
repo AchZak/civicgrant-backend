@@ -2,12 +2,15 @@ package be.achzak.civicgrant.core.fundingcall.domain;
 
 import static be.achzak.civicgrant.core.common.domain.error.CommonErrorCode.GRANTED_AMOUNT_NOT_POSITIVE;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode.FUNDING_CALL_ALREADY_CLOSED;
+import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode.FUNDING_CALL_ALREADY_OPEN;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode.GRANT_EXCEEDS_REMAINING_BUDGET;
 
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.error.BusinessRuleViolationException;
+import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallEvent;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
@@ -19,8 +22,8 @@ public final class FundingCall {
 
     private final FundingCallId id;
     private final FundingCallReference reference;
-    private final FundingCallAnnouncement announcement;
-    private final SubmissionPeriod submissionPeriod;
+    private FundingCallAnnouncement announcement;
+    private SubmissionPeriod submissionPeriod;
     private BudgetEnvelope budget;
     private final long version;
     private final Instant createdAt;
@@ -51,10 +54,7 @@ public final class FundingCall {
             Money capPerApplication,
             Actor openedBy,
             Instant now) {
-        if (submissionPeriod.isClosedAt(now)) {
-            throw new BusinessRuleViolationException(
-                    FUNDING_CALL_ALREADY_CLOSED, "A new funding call closes in the future");
-        }
+        ensureStillCloses(submissionPeriod, now);
         BudgetEnvelope budget = BudgetEnvelope.unspent(totalBudget, capPerApplication);
         FundingCall fundingCall =
                 new FundingCall(FundingCallId.generate(), reference, announcement, submissionPeriod, budget, 0, now);
@@ -72,6 +72,32 @@ public final class FundingCall {
             long version,
             Instant createdAt) {
         return new FundingCall(id, reference, announcement, submissionPeriod, budget, version, createdAt);
+    }
+
+    public void correct(
+            FundingCallAnnouncement newAnnouncement,
+            SubmissionPeriod newSubmissionPeriod,
+            Money newTotalBudget,
+            Money newCapPerApplication,
+            Actor correctedBy,
+            Instant now) {
+        if (!submissionPeriod.isUpcomingAt(now)) {
+            throw new ConflictException(
+                    FUNDING_CALL_ALREADY_OPEN,
+                    "Funding call " + reference.value() + " opened at " + submissionPeriod.opensAt());
+        }
+        ensureStillCloses(newSubmissionPeriod, now);
+        budget = BudgetEnvelope.unspent(newTotalBudget, newCapPerApplication);
+        announcement = newAnnouncement;
+        submissionPeriod = newSubmissionPeriod;
+        events.add(new FundingCallCorrected(id, budget.total(), correctedBy.id(), now));
+    }
+
+    private static void ensureStillCloses(SubmissionPeriod submissionPeriod, Instant now) {
+        if (submissionPeriod.isClosedAt(now)) {
+            throw new BusinessRuleViolationException(
+                    FUNDING_CALL_ALREADY_CLOSED, "A funding call closes in the future");
+        }
     }
 
     public void commitGrant(Money amount, Actor decidedBy, Instant now) {
@@ -113,6 +139,10 @@ public final class FundingCall {
 
     public FundingCallReference reference() {
         return reference;
+    }
+
+    public FundingCallAnnouncement announcement() {
+        return announcement;
     }
 
     public LocalizedText title() {

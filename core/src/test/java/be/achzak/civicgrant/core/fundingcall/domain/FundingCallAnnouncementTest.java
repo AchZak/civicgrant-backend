@@ -107,6 +107,24 @@ class FundingCallAnnouncementTest {
         assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("TOO_MANY_ELIGIBILITY_CONDITIONS");
     }
 
+    @Test
+    @DisplayName("keeps the id of a condition that stays in its place when corrected")
+    void keepsTheIdOfAConditionThatStaysInItsPlace() {
+        // given
+        LocalizedText reworded = new LocalizedText("Het gebouw staat in Gent.", "Le bâtiment se trouve à Gand.");
+        FundingCallAnnouncement announcement = FundingCallAnnouncement.of(TITLE, PURPOSE, List.of(CONDITION));
+
+        // when
+        FundingCallAnnouncement corrected = announcement.correctedTo(TITLE, PURPOSE, List.of(reworded, CONDITION));
+
+        // then
+        assertThat(corrected.conditions())
+                .extracting(EligibilityCondition::text)
+                .containsExactly(reworded, CONDITION);
+        assertThat(corrected.conditions().getFirst().id())
+                .isEqualTo(announcement.conditions().getFirst().id());
+    }
+
     private static LocalizedText padded(LocalizedText text) {
         return new LocalizedText(" " + text.nl() + " ", " " + text.fr() + " ");
     }

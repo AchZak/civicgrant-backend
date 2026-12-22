@@ -26,10 +26,12 @@ import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.ForbiddenException;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.InMemoryFundingCallRepository;
+import be.achzak.civicgrant.core.fundingcall.application.service.CorrectFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.application.service.GetFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.application.service.ListFundingCallsService;
 import be.achzak.civicgrant.core.fundingcall.application.service.OpenFundingCallService;
@@ -121,6 +123,19 @@ class UseCaseAccessTest {
                     actor -> new OpenFundingCallService(fundingCalls(), events(), CLOCK)
                             .open(new OpenFundingCallCommand(
                                     new FundingCallReference("GRN-2027"),
+                                    new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                                    new LocalizedText("Groene daken.", "Des toitures vertes."),
+                                    List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),
+                                    new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120))),
+                                    euros("80000.00"),
+                                    euros("20000.00"),
+                                    actor))),
+            useCase(
+                    "correct a funding call",
+                    EnumSet.of(PROGRAMME_MANAGER),
+                    actor -> new CorrectFundingCallService(fundingCalls(), events(), CLOCK)
+                            .correct(new CorrectFundingCallCommand(
+                                    FundingCallId.generate(),
                                     new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
                                     new LocalizedText("Groene daken.", "Des toitures vertes."),
                                     List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),

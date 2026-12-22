@@ -23,7 +23,7 @@ import lombok.Setter;
 @Table(name = "funding_call")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-// A builder, not a constructor: most columns never change, more than Sonar's seven parameters.
+// A builder, not a constructor: more columns than Sonar's seven parameters.
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder(access = AccessLevel.PACKAGE)
 class FundingCallJpaEntity {
@@ -32,23 +32,37 @@ class FundingCallJpaEntity {
     private UUID id;
 
     private String reference;
+
+    @Setter(AccessLevel.PACKAGE)
     private String titleNl;
+
+    @Setter(AccessLevel.PACKAGE)
     private String titleFr;
+
+    @Setter(AccessLevel.PACKAGE)
     private String purposeNl;
+
+    @Setter(AccessLevel.PACKAGE)
     private String purposeFr;
 
-    @OneToMany(cascade = CascadeType.PERSIST)
+    @OneToMany(cascade = CascadeType.PERSIST, orphanRemoval = true)
     @JoinColumn(name = "funding_call_id", nullable = false, updatable = false)
     @OrderBy("position")
     private List<EligibilityConditionJpaEntity> conditions;
 
+    @Setter(AccessLevel.PACKAGE)
     private Instant opensAt;
+
+    @Setter(AccessLevel.PACKAGE)
     private Instant closesAt;
+
+    @Setter(AccessLevel.PACKAGE)
     private BigDecimal totalBudget;
 
     @Setter(AccessLevel.PACKAGE)
     private BigDecimal committedAmount;
 
+    @Setter(AccessLevel.PACKAGE)
     private BigDecimal maxAmountPerApplication;
 
     @Version

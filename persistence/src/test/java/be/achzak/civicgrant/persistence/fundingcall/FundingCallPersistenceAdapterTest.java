@@ -3,6 +3,8 @@ package be.achzak.civicgrant.persistence.fundingcall;
 import static be.achzak.civicgrant.core.common.domain.Money.euros;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.ConflictException;
@@ -26,9 +28,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -198,6 +204,55 @@ class FundingCallPersistenceAdapterTest {
                     .isInstanceOfSatisfying(
                             ConflictException.class,
                             conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Saving a correction")
+    class SavingACorrection {
+
+        private static final Actor PROGRAMME_MANAGER =
+                new Actor(new UserId("programme-manager-1"), Set.of(Role.PROGRAMME_MANAGER));
+        private static final LocalizedText FIRST = new LocalizedText("In Gent.", "À Gand.");
+        private static final LocalizedText SECOND = new LocalizedText("Voor iedereen.", "Pour tous.");
+        private static final LocalizedText THIRD = new LocalizedText("Zonder winst.", "Sans but lucratif.");
+
+        static Stream<Arguments> newConditions() {
+            return Stream.of(
+                    arguments(named("fewer conditions", List.of(FIRST))),
+                    arguments(named("more conditions", List.of(FIRST, SECOND, THIRD))));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("newConditions")
+        @DisplayName("replaces every corrected column and the conditions")
+        void replacesEveryCorrectedColumnAndTheConditions(List<LocalizedText> newConditions) {
+            // given
+            FundingCall stored = newFundingCall("NBH-CORRECT");
+            insert(stored);
+            FundingCall call = fundingCalls.findById(stored.id()).orElseThrow();
+            call.correct(
+                    call.announcement()
+                            .correctedTo(
+                                    new LocalizedText("Nieuwe titel", "Nouveau titre"),
+                                    new LocalizedText("Nieuw doel.", "Nouvel objectif."),
+                                    newConditions),
+                    new SubmissionPeriod(NOW.plus(Duration.ofDays(20)), NOW.plus(Duration.ofDays(140))),
+                    euros("90000.00"),
+                    euros("30000.00"),
+                    PROGRAMME_MANAGER,
+                    NOW);
+
+            // when
+            fundingCalls.save(call);
+
+            // then
+            entityManager.clear();
+            assertThat(fundingCalls.findById(stored.id()))
+                    .get()
+                    .usingRecursiveComparison()
+                    .ignoringFields("version", "events")
+                    .isEqualTo(call);
         }
     }
 

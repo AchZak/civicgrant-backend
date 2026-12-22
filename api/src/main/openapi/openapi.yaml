@@ -141,6 +141,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/DefaultProblem'
+    put:
+      tags: [FundingCalls]
+      operationId: correctFundingCall
+      summary: Correct a funding call that hasn't opened yet
+      description: |
+        Role: PROGRAMME_MANAGER. Everything but the reference can change until
+        `opensAt`; from then on people apply on these terms.
+
+        Problems: 400 as for opening a funding call, without the reference's;
+        409 `fundingCallAlreadyOpen`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectFundingCallRequest'
+      responses:
+        '200':
+          description: The corrected funding call
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundingCall'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
 
   /organisations:
     get:
@@ -991,6 +1026,31 @@ components:
           format: date-time
         closesAt:
           description: Until when, excluded; after `opensAt` and still to come
+          type: string
+          format: date-time
+        totalBudget:
+          $ref: '#/components/schemas/Amount'
+        maxAmountPerApplication:
+          $ref: '#/components/schemas/Amount'
+
+    CorrectFundingCallRequest:
+      description: The funding call's new content, with the limits of `OpenFundingCallRequest`
+      type: object
+      required: [title, purpose, conditions, opensAt, closesAt, totalBudget, maxAmountPerApplication]
+      properties:
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        conditions:
+          description: One to ten conditions, replacing the current ones in the same order
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
           type: string
           format: date-time
         totalBudget:

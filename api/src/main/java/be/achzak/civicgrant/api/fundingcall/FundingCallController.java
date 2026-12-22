@@ -1,12 +1,14 @@
 package be.achzak.civicgrant.api.fundingcall;
 
 import be.achzak.civicgrant.api.generated.api.FundingCallsApi;
+import be.achzak.civicgrant.api.generated.model.CorrectFundingCallRequestDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallCollectionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallStatusDto;
 import be.achzak.civicgrant.api.generated.model.OpenFundingCallRequestDto;
 import be.achzak.civicgrant.api.security.CurrentActor;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
@@ -26,6 +28,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 class FundingCallController implements FundingCallsApi {
 
     private final OpenFundingCallUseCase openFundingCall;
+    private final CorrectFundingCallUseCase correctFundingCall;
     private final ListFundingCallsUseCase listFundingCalls;
     private final GetFundingCallUseCase getFundingCall;
     private final CurrentActor currentActor;
@@ -34,8 +37,14 @@ class FundingCallController implements FundingCallsApi {
     public ResponseEntity<FundingCallDto> openFundingCall(OpenFundingCallRequestDto request) {
         Actor actor = currentActor.get();
         FundingCallId id = openFundingCall.open(FundingCallApiMapper.toCommand(request, actor));
-        FundingCallDto opened = FundingCallApiMapper.toDto(getFundingCall.get(new GetFundingCallQuery(id, actor)));
-        return ResponseEntity.created(locationOf(id)).body(opened);
+        return ResponseEntity.created(locationOf(id)).body(read(id, actor));
+    }
+
+    @Override
+    public ResponseEntity<FundingCallDto> correctFundingCall(UUID fundingCallId, CorrectFundingCallRequestDto request) {
+        Actor actor = currentActor.get();
+        correctFundingCall.correct(FundingCallApiMapper.toCommand(fundingCallId, request, actor));
+        return ResponseEntity.ok(read(new FundingCallId(fundingCallId), actor));
     }
 
     @Override
@@ -46,8 +55,11 @@ class FundingCallController implements FundingCallsApi {
 
     @Override
     public ResponseEntity<FundingCallDto> getFundingCall(UUID fundingCallId) {
-        GetFundingCallQuery query = new GetFundingCallQuery(new FundingCallId(fundingCallId), currentActor.get());
-        return ResponseEntity.ok(FundingCallApiMapper.toDto(getFundingCall.get(query)));
+        return ResponseEntity.ok(read(new FundingCallId(fundingCallId), currentActor.get()));
+    }
+
+    private FundingCallDto read(FundingCallId id, Actor actor) {
+        return FundingCallApiMapper.toDto(getFundingCall.get(new GetFundingCallQuery(id, actor)));
     }
 
     private static URI locationOf(FundingCallId id) {

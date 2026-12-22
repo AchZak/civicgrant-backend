@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
@@ -222,6 +223,26 @@ class AuditEntryTest {
                         aProgrammeManager().id(),
                         NOW,
                         Map.of("reference", "GRN-2027", "totalBudget", "80000.00")));
+    }
+
+    @Test
+    @DisplayName("records a correction with the call's total budget")
+    void recordsACorrectionWithTheCallsTotalBudget() {
+        // given
+        FundingCallId call = new FundingCallId(UUID.fromString("0f6e1d1c-0002-4000-8000-000000000002"));
+
+        // when
+        Optional<AuditEntry> entry = AuditEntry.from(new FundingCallCorrected(
+                call, euros("90000.00"), aProgrammeManager().id(), NOW));
+
+        // then
+        assertThat(entry)
+                .contains(new AuditEntry(
+                        new AuditSubject.FundingCall(call),
+                        AuditAction.FUNDING_CALL_CORRECTED,
+                        aProgrammeManager().id(),
+                        NOW,
+                        Map.of("totalBudget", "90000.00")));
     }
 
     @Test

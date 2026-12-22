@@ -2,6 +2,7 @@ package be.achzak.civicgrant.api.fundingcall;
 
 import static java.time.ZoneOffset.UTC;
 
+import be.achzak.civicgrant.api.generated.model.CorrectFundingCallRequestDto;
 import be.achzak.civicgrant.api.generated.model.EligibilityConditionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallCollectionDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallDto;
@@ -11,14 +12,17 @@ import be.achzak.civicgrant.api.generated.model.OpenFundingCallRequestDto;
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.domain.EligibilityCondition;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 final class FundingCallApiMapper {
@@ -28,6 +32,21 @@ final class FundingCallApiMapper {
     static OpenFundingCallCommand toCommand(OpenFundingCallRequestDto request, Actor actor) {
         return new OpenFundingCallCommand(
                 FundingCallReference.parse(request.getReference()),
+                toDomain(request.getTitle()),
+                toDomain(request.getPurpose()),
+                request.getConditions().stream()
+                        .map(FundingCallApiMapper::toDomain)
+                        .toList(),
+                new SubmissionPeriod(
+                        request.getOpensAt().toInstant(), request.getClosesAt().toInstant()),
+                new Money(request.getTotalBudget()),
+                new Money(request.getMaxAmountPerApplication()),
+                actor);
+    }
+
+    static CorrectFundingCallCommand toCommand(UUID fundingCallId, CorrectFundingCallRequestDto request, Actor actor) {
+        return new CorrectFundingCallCommand(
+                new FundingCallId(fundingCallId),
                 toDomain(request.getTitle()),
                 toDomain(request.getPurpose()),
                 request.getConditions().stream()

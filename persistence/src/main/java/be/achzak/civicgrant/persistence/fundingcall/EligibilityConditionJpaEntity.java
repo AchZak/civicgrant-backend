@@ -7,6 +7,7 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "eligibility_condition")
@@ -18,7 +19,11 @@ class EligibilityConditionJpaEntity {
     private UUID id;
 
     private int position;
+
+    @Setter(AccessLevel.PACKAGE)
     private String textNl;
+
+    @Setter(AccessLevel.PACKAGE)
     private String textFr;
 
     EligibilityConditionJpaEntity(UUID id, int position, String textNl, String textFr) {

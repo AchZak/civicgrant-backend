@@ -3,6 +3,7 @@ package be.achzak.civicgrant.core.audit.domain;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.event.DomainEvent;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallEvent;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
@@ -55,6 +56,12 @@ public record AuditEntry(
                         opened,
                         AuditAction.FUNDING_CALL_OPENED,
                         Map.of("reference", opened.reference().value(), "totalBudget", amount(opened.totalBudget()))));
+            case FundingCallCorrected corrected ->
+                Optional.of(entry(
+                        subject,
+                        corrected,
+                        AuditAction.FUNDING_CALL_CORRECTED,
+                        Map.of("totalBudget", amount(corrected.totalBudget()))));
             // Already recorded as APPLICATION_APPROVED, with the granted amount.
             case GrantCommitted _ -> Optional.empty();
         };

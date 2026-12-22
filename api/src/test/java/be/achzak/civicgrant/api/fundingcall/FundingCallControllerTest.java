@@ -10,6 +10,8 @@ import static org.mockito.BDDMockito.then;
 import be.achzak.civicgrant.api.security.ApiWebMvcTest;
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
@@ -54,6 +56,9 @@ class FundingCallControllerTest {
 
     @MockitoBean
     private OpenFundingCallUseCase openFundingCall;
+
+    @MockitoBean
+    private CorrectFundingCallUseCase correctFundingCall;
 
     @Nested
     @DisplayName("Opening a funding call")
@@ -180,6 +185,48 @@ class FundingCallControllerTest {
                             """.formatted(reference, NEW_CALL_OPENS_AT, closesAt))
                     .exchange();
         }
+    }
+
+    @Test
+    @DisplayName("corrects a call and answers 200 with the call read back")
+    void correctsACallAndAnswers200WithTheCallReadBack() {
+        // given
+        FundingCall corrected = fundingCall();
+        given(getFundingCall.get(new GetFundingCallQuery(corrected.id(), actor(Role.PROGRAMME_MANAGER))))
+                .willReturn(corrected);
+
+        // when
+        MvcTestResult result = mvc.put()
+                .uri("/api/v1/fundingCalls/{fundingCallId}", corrected.id().value())
+                .with(accessToken(Role.PROGRAMME_MANAGER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "title": {"nl": "Buurtprojecten 2026", "fr": "Projets de quartier 2026"},
+                          "purpose": {"nl": "Voor de buurt.", "fr": "Pour le quartier."},
+                          "conditions": [{"nl": "In Brussel.", "fr": "Dans la capitale."}],
+                          "opensAt": "2026-03-01T08:00:00Z",
+                          "closesAt": "2026-06-30T22:00:00Z",
+                          "totalBudget": 50000.00,
+                          "maxAmountPerApplication": 15000.00
+                        }
+                        """)
+                .exchange();
+
+        // then
+        then(correctFundingCall)
+                .should()
+                .correct(new CorrectFundingCallCommand(
+                        corrected.id(),
+                        new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+                        new LocalizedText("Voor de buurt.", "Pour le quartier."),
+                        List.of(new LocalizedText("In Brussel.", "Dans la capitale.")),
+                        corrected.submissionPeriod(),
+                        euros("50000.00"),
+                        euros("15000.00"),
+                        actor(Role.PROGRAMME_MANAGER)));
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.reference").asString().isEqualTo("NBH-2026");
     }
 
     @Nested

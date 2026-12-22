@@ -9,6 +9,7 @@ import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.BusinessRuleViolationException;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 public record FundingCallAnnouncement(
         LocalizedText title, LocalizedText purpose, List<EligibilityCondition> conditions) {
@@ -42,5 +43,20 @@ public record FundingCallAnnouncement(
                 conditions.stream()
                         .map(text -> new EligibilityCondition(EligibilityConditionId.generate(), text))
                         .toList());
+    }
+
+    // A condition keeps its id by its place in the list.
+    public FundingCallAnnouncement correctedTo(
+            LocalizedText newTitle, LocalizedText newPurpose, List<LocalizedText> newConditions) {
+        return new FundingCallAnnouncement(
+                newTitle,
+                newPurpose,
+                IntStream.range(0, newConditions.size())
+                        .mapToObj(place -> new EligibilityCondition(idAt(place), newConditions.get(place)))
+                        .toList());
+    }
+
+    private EligibilityConditionId idAt(int place) {
+        return place < conditions.size() ? conditions.get(place).id() : EligibilityConditionId.generate();
     }
 }

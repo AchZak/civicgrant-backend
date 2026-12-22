@@ -75,6 +75,29 @@ final class FundingCallJpaMapper {
     }
 
     static void update(FundingCallJpaEntity entity, FundingCall fundingCall) {
+        entity.setTitleNl(fundingCall.title().nl());
+        entity.setTitleFr(fundingCall.title().fr());
+        entity.setPurposeNl(fundingCall.purpose().nl());
+        entity.setPurposeFr(fundingCall.purpose().fr());
+        entity.setOpensAt(fundingCall.submissionPeriod().opensAt());
+        entity.setClosesAt(fundingCall.submissionPeriod().closesAt());
+        entity.setTotalBudget(fundingCall.budget().total().amount());
         entity.setCommittedAmount(fundingCall.budget().committed().amount());
+        entity.setMaxAmountPerApplication(
+                fundingCall.budget().capPerApplication().amount());
+        updateConditions(entity.getConditions(), fundingCall.conditions());
+    }
+
+    private static void updateConditions(
+            List<EligibilityConditionJpaEntity> stored, List<EligibilityCondition> conditions) {
+        stored.removeIf(condition -> condition.getPosition() >= conditions.size());
+        for (EligibilityConditionJpaEntity condition : stored) {
+            LocalizedText text = conditions.get(condition.getPosition()).text();
+            condition.setTextNl(text.nl());
+            condition.setTextFr(text.fr());
+        }
+        for (int position = stored.size(); position < conditions.size(); position++) {
+            stored.add(toEntity(conditions.get(position), position));
+        }
     }
 }

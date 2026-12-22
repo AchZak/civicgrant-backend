@@ -1,0 +1,7 @@
+ALTER TABLE audit_event DROP CONSTRAINT ck_audit_event_type;
+ALTER TABLE audit_event
+    ADD CONSTRAINT ck_audit_event_type
+        CHECK (event_type IN ('ORGANISATION_REGISTERED', 'APPLICATION_CREATED', 'APPLICATION_EDITED',
+                              'DOCUMENT_ATTACHED', 'DOCUMENT_REMOVED', 'APPLICATION_SUBMITTED',
+                              'ASSESSMENT_RECORDED', 'APPLICATION_APPROVED', 'APPLICATION_REJECTED',
+                              'FUNDING_CALL_OPENED', 'FUNDING_CALL_CORRECTED'));
