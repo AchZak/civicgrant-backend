@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: CivicGrant notifications
-  version: 0.1.0
+  version: 0.2.0
   description: |
     What the CivicGrant API tells the notifier, which e-mails the applicant. This file
     is the source of truth for the message: the API's Service Bus adapter and the
@@ -9,7 +9,8 @@ info:
 
     Delivery is at least once. The Service Bus message id is the notification's id (a
     UUID) and never changes for the same notification, so a receiver deduplicates on
-    it. The message never carries the decision itself: the applicant signs in to read it.
+    it. The message never carries the question or the decision itself: the applicant signs
+    in to read it.
 
 defaultContentType: application/json
 
@@ -85,10 +86,12 @@ components:
         kind:
           type: string
           description: |
-            APPLICATION_RECEIVED when the applicant submitted, DECISION_AVAILABLE when the
+            APPLICATION_RECEIVED when the applicant submitted, INFORMATION_REQUESTED when an
+            assessor asked for something that's missing, DECISION_AVAILABLE when the
             application was approved or rejected (which one is not said).
           enum:
             - APPLICATION_RECEIVED
+            - INFORMATION_REQUESTED
             - DECISION_AVAILABLE
         applicationId:
           type: string
@@ -114,4 +117,4 @@ components:
         occurredAt:
           type: string
           format: date-time
-          description: When the submission or decision happened, in UTC.
+          description: When the submission, question or decision happened, in UTC.

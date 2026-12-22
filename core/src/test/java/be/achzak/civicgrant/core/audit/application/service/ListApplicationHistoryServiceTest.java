@@ -84,10 +84,12 @@ class ListApplicationHistoryServiceTest {
         // given
         ListApplicationHistoryService service = serviceWith(new InMemoryAuditTrail(
                 entry(AuditAction.APPLICATION_SUBMITTED, 2),
+                entry(AuditAction.INFORMATION_REQUESTED, 3),
                 entry(AuditAction.ASSESSMENT_RECORDED, 4),
                 entry(AuditAction.APPLICATION_APPROVED, 5)));
         publish(NotificationKind.DECISION_AVAILABLE, day(5).plus(Duration.ofSeconds(3)));
         publish(NotificationKind.APPLICATION_RECEIVED, day(2).plus(Duration.ofSeconds(3)));
+        publish(NotificationKind.INFORMATION_REQUESTED, day(3).plus(Duration.ofSeconds(3)));
         publishNotificationAbout(ApplicationId.generate());
         outbox.add(notification(application.id(), NotificationKind.DECISION_AVAILABLE));
 
@@ -100,6 +102,8 @@ class ListApplicationHistoryServiceTest {
                 .containsExactly(
                         HistoryStep.SUBMITTED,
                         HistoryStep.RECEIPT_EMAILED,
+                        HistoryStep.INFORMATION_REQUESTED,
+                        HistoryStep.INFORMATION_REQUEST_EMAILED,
                         HistoryStep.ASSESSED,
                         HistoryStep.APPROVED,
                         HistoryStep.DECISION_EMAILED);

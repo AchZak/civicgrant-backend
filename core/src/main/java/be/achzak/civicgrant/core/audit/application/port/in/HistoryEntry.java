@@ -39,6 +39,7 @@ public record HistoryEntry(HistoryStep step, Instant occurredAt) {
     private static HistoryStep stepOf(NotificationKind kind) {
         return switch (kind) {
             case APPLICATION_RECEIVED -> HistoryStep.RECEIPT_EMAILED;
+            case INFORMATION_REQUESTED -> HistoryStep.INFORMATION_REQUEST_EMAILED;
             case DECISION_AVAILABLE -> HistoryStep.DECISION_EMAILED;
         };
     }

@@ -1627,14 +1627,16 @@ components:
 
     HistoryStep:
       description: |
-        A step in an application's history. RECEIPT_EMAILED and DECISION_EMAILED are the
-        e-mails to the applicant; the one about a decision never gives the outcome.
+        A step in an application's history. RECEIPT_EMAILED, INFORMATION_REQUEST_EMAILED
+        and DECISION_EMAILED are the e-mails to the applicant; they never give the question
+        or the outcome.
       type: string
       enum:
         - CREATED
         - SUBMITTED
         - RECEIPT_EMAILED
         - INFORMATION_REQUESTED
+        - INFORMATION_REQUEST_EMAILED
         - INFORMATION_PROVIDED
         - ASSESSED
         - APPROVED

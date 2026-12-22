@@ -6,6 +6,7 @@ import static be.achzak.civicgrant.core.common.domain.identity.Actors.anApplican
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.anAssessor;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aRejectedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSubmittedApplication;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.anApplicationAwaitingInformation;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.anApprovedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.ProjectProposalBuilder.aProjectProposal;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,6 +69,26 @@ class ApplicantNotificationTest {
                 .usingRecursiveComparison()
                 .ignoringFields("id")
                 .isEqualTo(aNotification(NotificationKind.APPLICATION_RECEIVED));
+    }
+
+    @Test
+    @DisplayName("tells the applicant, not the assessor, that information is missing")
+    void tellsTheApplicantThatInformationIsMissing() {
+        // given
+        GrantApplication application =
+                anApplicationAwaitingInformation().withId(APPLICATION).build();
+        InformationRequested requested =
+                new InformationRequested(APPLICATION, NOW, anAssessor().id(), NOW);
+
+        // when
+        Optional<ApplicantNotification> notification = ApplicantNotification.from(requested, application);
+
+        // then
+        assertThat(notification)
+                .get()
+                .usingRecursiveComparison()
+                .ignoringFields("id")
+                .isEqualTo(aNotification(NotificationKind.INFORMATION_REQUESTED));
     }
 
     @Test
@@ -194,9 +215,6 @@ class ApplicantNotificationTest {
                 named(
                         "removed document",
                         new DocumentRemoved(APPLICATION, document, anApplicant().id(), NOW)),
-                named(
-                        "request for information",
-                        new InformationRequested(APPLICATION, NOW, anAssessor().id(), NOW)),
                 named(
                         "reply",
                         new InformationProvided(APPLICATION, anApplicant().id(), NOW)),
