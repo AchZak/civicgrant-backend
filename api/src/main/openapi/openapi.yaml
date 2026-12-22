@@ -554,7 +554,8 @@ paths:
       description: |
         Role: ASSESSOR, who may not be the application's applicant.
 
-        Problems: 400 `assessmentCommentRequired`, `assessmentCommentTooLong`,
+        Problems: 400 `conditionChecksIncomplete` when the checks don't cover every
+        condition of the call once, `assessmentCommentRequired`, `assessmentCommentTooLong`,
         `approvalRecommendationRequiresEligibility`, `proposedAmountNotPositive`,
         `proposedAmountExceedsRequested`, and `urn:problem-type:belgif:badRequest`
         when `proposedAmount` is missing for APPROVE or present for REJECT;
@@ -1257,16 +1258,29 @@ components:
       type: string
       enum: [APPROVE, REJECT]
 
+    ConditionCheck:
+      description: Whether the application meets one of the funding call's conditions
+      type: object
+      required: [conditionId, met]
+      properties:
+        conditionId:
+          type: string
+          format: uuid
+        met:
+          type: boolean
+
     AssessmentRequest:
       description: |
         The assessment to record. `proposedAmount` is required when recommending
         APPROVE and must be absent for REJECT.
       type: object
-      required: [eligible, recommendation, comment]
+      required: [conditionChecks, recommendation, comment]
       properties:
-        eligible:
-          description: Whether the application meets the call's eligibility criteria
-          type: boolean
+        conditionChecks:
+          description: One check for each condition of the funding call
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionCheck'
         recommendation:
           $ref: '#/components/schemas/Recommendation'
         proposedAmount:
@@ -1280,9 +1294,17 @@ components:
     Assessment:
       description: The assessment of an application. `proposedAmount` is present when the recommendation is APPROVE.
       type: object
-      required: [eligible, recommendation, comment, assessedAt]
+      required: [conditionChecks, eligible, recommendation, comment, assessedAt]
       properties:
+        conditionChecks:
+          description: |
+            One check for each condition of the funding call, in no particular order. Empty
+            for an assessment recorded before funding calls had conditions.
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionCheck'
         eligible:
+          description: Whether the application meets every condition of the funding call
           type: boolean
         recommendation:
           $ref: '#/components/schemas/Recommendation'

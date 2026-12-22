@@ -5,6 +5,7 @@ import static be.achzak.civicgrant.core.common.domain.Money.euros;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.AttachDocumentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.AttachDocumentUseCase;
@@ -15,6 +16,7 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.RecordAsse
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
+import be.achzak.civicgrant.core.grantapplication.domain.ConditionCheck;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
@@ -26,6 +28,7 @@ import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 class WiringFixtures {
@@ -93,8 +96,22 @@ class WiringFixtures {
         Actor assessor = new Actor(new UserId("assessor-1"), Set.of(Role.ASSESSOR));
         ApplicationId id = aSubmittedApplication(callReference, enterpriseNumber, applicant);
         recordAssessment.record(new RecordAssessmentCommand(
-                id, true, new Recommendation.Approve(euros("7500.00")), "Sterk buurtproject.", assessor));
+                id,
+                everyConditionMet(id),
+                new Recommendation.Approve(euros("7500.00")),
+                "Sterk buurtproject.",
+                assessor));
         return id;
+    }
+
+    Set<ConditionCheck> everyConditionMet(ApplicationId id) {
+        return jdbc.sql("""
+                        SELECT c.id FROM civicgrant.eligibility_condition c
+                        JOIN civicgrant.grant_application a ON a.funding_call_id = c.funding_call_id
+                        WHERE a.id = :id
+                        """).param("id", id.value()).query(UUID.class).stream()
+                .map(condition -> new ConditionCheck(new EligibilityConditionId(condition), true))
+                .collect(Collectors.toSet());
     }
 
     static ProjectProposal proposalTitled(String title) {

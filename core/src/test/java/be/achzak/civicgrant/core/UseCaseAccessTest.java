@@ -211,9 +211,13 @@ class UseCaseAccessTest {
             useCase(
                     "record an assessment",
                     EnumSet.of(ASSESSOR),
-                    actor -> new RecordAssessmentService(applications(), events(), CLOCK)
+                    actor -> new RecordAssessmentService(applications(), fundingCalls(), events(), CLOCK)
                             .record(new RecordAssessmentCommand(
-                                    APPLICATION, true, new Recommendation.Reject(), "Onvoldoende onderbouwd.", actor))),
+                                    APPLICATION,
+                                    Set.of(),
+                                    new Recommendation.Reject(),
+                                    "Onvoldoende onderbouwd.",
+                                    actor))),
             useCase(
                     "get an assessment",
                     EnumSet.of(ASSESSOR, DECISION_MAKER),

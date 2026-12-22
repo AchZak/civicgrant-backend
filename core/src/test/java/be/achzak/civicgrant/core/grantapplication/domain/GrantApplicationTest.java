@@ -22,6 +22,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationE
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -206,7 +207,7 @@ class GrantApplicationTest {
         void refusesStoredSubmittedApplicationWithAssessment() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
 
             // when
             Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.SUBMITTED, NOW, assessment, null));
@@ -220,7 +221,7 @@ class GrantApplicationTest {
         void refusesStoredAssessedApplicationWithDecision() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
             Decision rejection = new Decision.Rejection(
                     RejectionGround.INCOMPLETE, aDecisionMaker().id(), "Onvolledig.", NOW);
 
@@ -236,7 +237,7 @@ class GrantApplicationTest {
         void refusesStoredApprovedApplicationWithoutDecision() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), true, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), true, new Recommendation.Reject(), "Onvolledig.", NOW);
 
             // when
             Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.APPROVED, NOW, assessment, null));
@@ -250,7 +251,7 @@ class GrantApplicationTest {
         void refusesStoredApprovedApplicationWithRejection() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
             Decision rejection = new Decision.Rejection(
                     RejectionGround.INCOMPLETE, aDecisionMaker().id(), "Onvolledig.", NOW);
 

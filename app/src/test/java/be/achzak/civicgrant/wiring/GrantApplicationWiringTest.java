@@ -230,7 +230,11 @@ class GrantApplicationWiringTest {
 
             // when
             recordAssessment.record(new RecordAssessmentCommand(
-                    id, true, new Recommendation.Approve(euros("7500.00")), "Sterk buurtproject.", assessor));
+                    id,
+                    fixtures.everyConditionMet(id),
+                    new Recommendation.Approve(euros("7500.00")),
+                    "Sterk buurtproject.",
+                    assessor));
 
             // then
             assertThat(jdbc.sql("""

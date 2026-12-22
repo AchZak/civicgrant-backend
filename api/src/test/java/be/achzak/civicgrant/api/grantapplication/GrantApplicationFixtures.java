@@ -19,6 +19,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.RejectionGround;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 final class GrantApplicationFixtures {
@@ -102,6 +103,7 @@ final class GrantApplicationFixtures {
                 SUBMITTED_AT,
                 new Assessment(
                         new UserId("assessor-1"),
+                        Set.of(),
                         true,
                         new Recommendation.Approve(euros("7500.00")),
                         "Sterk buurtproject.",

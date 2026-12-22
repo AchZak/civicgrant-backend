@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 public final class GrantApplication {
@@ -207,15 +208,28 @@ public final class GrantApplication {
     }
 
     public void recordAssessment(
-            boolean eligible, Recommendation recommendation, String comment, Actor assessor, Instant now) {
+            FundingCall fundingCall,
+            Set<ConditionCheck> conditionChecks,
+            Recommendation recommendation,
+            String comment,
+            Actor assessor,
+            Instant now) {
         ensureVisibleTo(assessor);
         ensureNotTheApplicant(assessor);
         ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
-        assessment =
-                Assessment.record(assessor.id(), eligible, recommendation, comment, proposal.requestedAmount(), now);
+        ensureSameCall(fundingCall);
+        Assessment recorded = Assessment.record(
+                assessor.id(),
+                fundingCall.conditions(),
+                conditionChecks,
+                recommendation,
+                comment,
+                proposal.requestedAmount(),
+                now);
+        assessment = recorded;
         status = ApplicationStatus.ASSESSED;
         updatedAt = now;
-        events.add(new AssessmentRecorded(id, eligible, recommendation, assessor.id(), now));
+        events.add(new AssessmentRecorded(id, recorded.eligible(), recommendation, assessor.id(), now));
     }
 
     public void approve(Money grantedAmount, String motivation, Actor decisionMaker, Instant now) {

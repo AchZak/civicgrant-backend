@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.GrantApplicationRepository;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
 import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
+import be.achzak.civicgrant.core.grantapplication.domain.ConditionCheck;
 import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
@@ -31,6 +33,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -78,14 +81,22 @@ class GrantApplicationPersistenceAdapterTest {
             euros("12000.00"),
             Language.FR);
     private static final Instant ASSESSED_AT = Instant.parse("2026-04-20T09:15:00Z");
+    private static final EligibilityConditionId CONDITION_ID =
+            new EligibilityConditionId(UUID.fromString("5a7e2c10-0006-4000-8000-000000000006"));
     private static final Assessment APPROVAL_RECOMMENDED = new Assessment(
             new UserId("assessor-1"),
+            Set.of(new ConditionCheck(CONDITION_ID, true)),
             true,
             new Recommendation.Approve(euros("7500.00")),
             "Sterk buurtproject met een realistische begroting.",
             ASSESSED_AT);
-    private static final Assessment REJECTION_RECOMMENDED =
-            new Assessment(new UserId("assessor-1"), false, new Recommendation.Reject(), "Geen vzw.", ASSESSED_AT);
+    private static final Assessment REJECTION_RECOMMENDED = new Assessment(
+            new UserId("assessor-1"),
+            Set.of(new ConditionCheck(CONDITION_ID, false)),
+            false,
+            new Recommendation.Reject(),
+            "Geen vzw.",
+            ASSESSED_AT);
     private static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
     private static final Decision APPROVAL = new Decision.Approval(
             euros("7000.00"), new UserId("decision-maker-1"), "Het project versterkt de buurt.", DECIDED_AT);
@@ -117,6 +128,13 @@ class GrantApplicationPersistenceAdapterTest {
                             '2026-01-15T00:00:00Z', '2026-12-31T23:00:00Z', 50000.00, 0.00, 15000.00, 0,
                             '2026-01-10T09:00:00Z')
                         """).param("id", FUNDING_CALL_ID.value()).update();
+        jdbc.sql("""
+                        INSERT INTO civicgrant.eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
+                        VALUES (:id, :callId, 0, 'Iedereen is welkom.', 'Tout le monde est bienvenu.')
+                        """)
+                .param("id", CONDITION_ID.value())
+                .param("callId", FUNDING_CALL_ID.value())
+                .update();
         organisations.save(Organisation.restore(
                 ORGANISATION_ID, new EnterpriseNumber("0202239951"), "Buurtwerk vzw", LegalForm.VZW_ASBL, CREATED_AT));
     }

@@ -11,6 +11,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 public final class GrantApplicationBuilder {
 
@@ -33,6 +34,7 @@ public final class GrantApplicationBuilder {
         if (status != ApplicationStatus.DRAFT && status != ApplicationStatus.SUBMITTED) {
             this.assessment = new Assessment(
                     anAssessor().id(),
+                    Set.of(),
                     true,
                     new Recommendation.Approve(proposal.requestedAmount()),
                     "Sterk buurtproject met een realistische begroting.",

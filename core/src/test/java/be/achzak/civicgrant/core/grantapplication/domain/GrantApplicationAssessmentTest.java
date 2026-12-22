@@ -6,6 +6,9 @@ import static be.achzak.civicgrant.core.common.domain.identity.Actors.aDecisionM
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.actor;
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.anAssessor;
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.anotherApplicant;
+import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallBuilder.aFundingCall;
+import static be.achzak.civicgrant.core.grantapplication.domain.ConditionChecks.allMet;
+import static be.achzak.civicgrant.core.grantapplication.domain.ConditionChecks.noneMet;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.ASSESSED_AT;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aDraftApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSubmittedApplication;
@@ -16,6 +19,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorded;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +30,7 @@ import org.junit.jupiter.api.Test;
 class GrantApplicationAssessmentTest {
 
     private static final Instant NOW = Instant.parse("2026-04-15T10:00:00Z");
+    private static final FundingCall CALL = aFundingCall().build();
 
     @Nested
     @DisplayName("Recording the assessment")
@@ -41,25 +46,28 @@ class GrantApplicationAssessmentTest {
         @DisplayName("moves the submitted application to assessed")
         void movesTheSubmittedApplicationToAssessed() {
             // given
-            GrantApplication application = aSubmittedApplication().build();
+            GrantApplication application = aSubmittedApplication().forCall(CALL).build();
 
             // when
-            application.recordAssessment(true, proposing("8000.00"), COMMENT, anAssessor(), NOW);
+            application.recordAssessment(
+                    CALL, allMet(CALL.conditions()), proposing("8000.00"), COMMENT, anAssessor(), NOW);
 
             // then
             assertThat(application.status()).isEqualTo(ApplicationStatus.ASSESSED);
             assertThat(application.assessment())
-                    .contains(new Assessment(anAssessor().id(), true, proposing("8000.00"), COMMENT, NOW));
+                    .contains(new Assessment(
+                            anAssessor().id(), allMet(CALL.conditions()), true, proposing("8000.00"), COMMENT, NOW));
         }
 
         @Test
         @DisplayName("records AssessmentRecorded")
         void recordsAssessmentRecorded() {
             // given
-            GrantApplication application = aSubmittedApplication().build();
+            GrantApplication application = aSubmittedApplication().forCall(CALL).build();
 
             // when
-            application.recordAssessment(true, proposing("8000.00"), COMMENT, anAssessor(), NOW);
+            application.recordAssessment(
+                    CALL, allMet(CALL.conditions()), proposing("8000.00"), COMMENT, anAssessor(), NOW);
 
             // then
             assertThat(application.pullEvents())
@@ -75,11 +83,11 @@ class GrantApplicationAssessmentTest {
         @DisplayName("rejects proposing one cent more than the requested amount")
         void rejectsProposingOneCentMoreThanRequested() {
             // given
-            GrantApplication application = aSubmittedApplication().build();
+            GrantApplication application = aSubmittedApplication().forCall(CALL).build();
 
             // when
-            Throwable thrown = catchThrowable(
-                    () -> application.recordAssessment(true, proposing("8000.01"), COMMENT, anAssessor(), NOW));
+            Throwable thrown = catchThrowable(() -> application.recordAssessment(
+                    CALL, allMet(CALL.conditions()), proposing("8000.01"), COMMENT, anAssessor(), NOW));
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("PROPOSED_AMOUNT_EXCEEDS_REQUESTED");
@@ -89,11 +97,11 @@ class GrantApplicationAssessmentTest {
         @DisplayName("rejects a blank comment")
         void rejectsBlankComment() {
             // given
-            GrantApplication application = aSubmittedApplication().build();
+            GrantApplication application = aSubmittedApplication().forCall(CALL).build();
 
             // when
-            Throwable thrown = catchThrowable(
-                    () -> application.recordAssessment(false, new Recommendation.Reject(), " ", anAssessor(), NOW));
+            Throwable thrown = catchThrowable(() -> application.recordAssessment(
+                    CALL, noneMet(CALL.conditions()), new Recommendation.Reject(), " ", anAssessor(), NOW));
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("ASSESSMENT_COMMENT_REQUIRED");
@@ -106,8 +114,8 @@ class GrantApplicationAssessmentTest {
             GrantApplication application = aDraftApplication().build();
 
             // when
-            Throwable thrown = catchThrowable(
-                    () -> application.recordAssessment(false, new Recommendation.Reject(), COMMENT, anAssessor(), NOW));
+            Throwable thrown = catchThrowable(() -> application.recordAssessment(
+                    CALL, noneMet(CALL.conditions()), new Recommendation.Reject(), COMMENT, anAssessor(), NOW));
 
             // then
             assertThatDomainException(thrown).isNotFound().hasCode("APPLICATION_NOT_FOUND");
@@ -120,8 +128,8 @@ class GrantApplicationAssessmentTest {
             GrantApplication application = anAssessedApplication().build();
 
             // when
-            Throwable thrown = catchThrowable(
-                    () -> application.recordAssessment(false, new Recommendation.Reject(), COMMENT, anAssessor(), NOW));
+            Throwable thrown = catchThrowable(() -> application.recordAssessment(
+                    CALL, noneMet(CALL.conditions()), new Recommendation.Reject(), COMMENT, anAssessor(), NOW));
 
             // then
             assertThatDomainException(thrown).isConflict().hasCode("APPLICATION_NOT_SUBMITTED");
@@ -131,12 +139,17 @@ class GrantApplicationAssessmentTest {
         @DisplayName("forbids the applicant to assess their own application")
         void forbidsTheApplicantToAssessTheirOwnApplication() {
             // given
-            GrantApplication application = aSubmittedApplication().build();
+            GrantApplication application = aSubmittedApplication().forCall(CALL).build();
             Actor applicantWhoAlsoAssesses = actor("applicant-1", Role.APPLICANT, Role.ASSESSOR);
 
             // when
             Throwable thrown = catchThrowable(() -> application.recordAssessment(
-                    false, new Recommendation.Reject(), COMMENT, applicantWhoAlsoAssesses, NOW));
+                    CALL,
+                    noneMet(CALL.conditions()),
+                    new Recommendation.Reject(),
+                    COMMENT,
+                    applicantWhoAlsoAssesses,
+                    NOW));
 
             // then
             assertThatDomainException(thrown).isForbidden().hasCode("CONFLICT_OF_INTEREST");
@@ -151,8 +164,13 @@ class GrantApplicationAssessmentTest {
         @DisplayName("gives staff the assessment of an assessed application")
         void givesStaffTheAssessmentOfAnAssessedApplication() {
             // given
-            Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Geen vzw.", ASSESSED_AT);
+            Assessment assessment = new Assessment(
+                    anAssessor().id(),
+                    noneMet(CALL.conditions()),
+                    false,
+                    new Recommendation.Reject(),
+                    "Geen vzw.",
+                    ASSESSED_AT);
             GrantApplication application =
                     anAssessedApplication().withAssessment(assessment).build();
 
@@ -207,7 +225,7 @@ class GrantApplicationAssessmentTest {
         @DisplayName("answers not found until the application is assessed")
         void answersNotFoundUntilTheApplicationIsAssessed() {
             // given
-            GrantApplication application = aSubmittedApplication().build();
+            GrantApplication application = aSubmittedApplication().forCall(CALL).build();
 
             // when
             Throwable thrown = catchThrowable(() -> application.assessmentFor(anAssessor()));

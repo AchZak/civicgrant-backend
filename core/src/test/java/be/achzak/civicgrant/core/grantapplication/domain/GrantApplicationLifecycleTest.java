@@ -58,7 +58,12 @@ class GrantApplicationLifecycleTest {
                 ApplicationStatus.SUBMITTED,
                 ApplicationStatus.ASSESSED,
                 application -> application.recordAssessment(
-                        true, new Recommendation.Approve(euros("8000.00")), "Sterk buurtproject.", anAssessor(), NOW)),
+                        CALL,
+                        ConditionChecks.allMet(CALL.conditions()),
+                        new Recommendation.Approve(euros("8000.00")),
+                        "Sterk buurtproject.",
+                        anAssessor(),
+                        NOW)),
         APPROVE(
                 ApplicationStatus.ASSESSED,
                 ApplicationStatus.APPROVED,

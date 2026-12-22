@@ -2,11 +2,13 @@ package be.achzak.civicgrant.persistence.grantapplication;
 
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
+import be.achzak.civicgrant.core.grantapplication.domain.ConditionCheck;
 import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
@@ -155,14 +157,19 @@ final class GrantApplicationJpaMapper {
             Assessment assessment,
             AssessmentRecommendation recommendation,
             @Nullable BigDecimal proposedAmount) {
-        return new AssessmentJpaEntity(
-                application,
-                assessment.assessor().value(),
-                assessment.eligible(),
-                recommendation,
-                proposedAmount,
-                assessment.comment(),
-                assessment.assessedAt());
+        return AssessmentJpaEntity.builder()
+                .grantApplication(application)
+                .assessorOid(assessment.assessor().value())
+                .conditionChecks(assessment.conditionChecks().stream()
+                        .map(check ->
+                                new ConditionCheckEmbeddable(check.conditionId().value(), check.met()))
+                        .collect(Collectors.toSet()))
+                .eligible(assessment.eligible())
+                .recommendation(recommendation)
+                .proposedAmount(proposedAmount)
+                .comment(assessment.comment())
+                .assessedAt(assessment.assessedAt())
+                .build();
     }
 
     private static Assessment toDomain(AssessmentJpaEntity entity) {
@@ -174,6 +181,10 @@ final class GrantApplicationJpaMapper {
         };
         return new Assessment(
                 new UserId(entity.getAssessorOid()),
+                entity.getConditionChecks().stream()
+                        .map(check -> new ConditionCheck(
+                                new EligibilityConditionId(check.eligibilityConditionId()), check.met()))
+                        .collect(Collectors.toSet()),
                 entity.isEligible(),
                 recommendation,
                 entity.getComment(),
