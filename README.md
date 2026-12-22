@@ -15,10 +15,10 @@ One application from start to finish, in the frontend: the applicant submits it,
 
 ## How it works
 
-A programme manager opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date.
+A programme manager opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date. The call says what the money is for and lists the conditions an application must meet.
 
 1. An organisation creates an application in Dutch or French, attaches a PDF and submits it before the deadline.
-2. A civil servant checks eligibility, writes an assessment and proposes an amount.
+2. A civil servant checks each of the call's conditions, writes an assessment and proposes an amount.
 3. A decision maker approves or rejects. Every approval is taken from the call's budget.
 4. The applicant follows the status of their application and sees the outcome with its motivation. An e-mail tells them when the application is received and when a decision is available; the outcome itself is only shown after signing in.
 
@@ -31,13 +31,15 @@ Applications are evaluated one by one as they come in (rolling evaluation). Good
 | Applicant | Create, edit and submit their own applications, upload documents, follow progress |
 | Assessor | See submitted applications, record an assessment |
 | Decision maker | Approve or reject assessed applications |
-| Programme manager | Open funding calls, with their dates and budget, and follow them before, during and after their submission period |
+| Programme manager | Open funding calls, with their purpose, conditions, dates and budget, correct them until they open, and follow them before, during and after their submission period |
 
 Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGrant keeps no accounts and no passwords, only each user's Entra object id next to the data they own, so there's no registration step. Staff get an account in the administration's tenant and a role from an administrator, which is how workforce applications usually work, and a user without a role gets no token at all. Applicants are a deliberate simplification: here they're users of the same tenant, given the Applicant role by an administrator. A real portal would let citizens sign in on their own, through the Federal Authentication Service (eID, itsme) or a Microsoft Entra External ID tenant with self-service sign-up, where every signed-in citizen is an applicant and only staff need a role.
 
 ## Business rules
 
 - A funding call has a unique reference of capitals, digits and hyphens. It closes after it opens and can't be opened once its closing date has passed. Its cap per application is above zero and at most its total budget.
+- A funding call says what it's for and has one to ten conditions an application must meet, all in Dutch and French.
+- A funding call can be corrected until it opens, except for its reference. From then on people apply on its terms, so they no longer change.
 - The enterprise number (KBO/BCE) must be valid, including its mod-97 checksum.
 - Only non-profits can apply: associations (vzw/asbl), international associations (ivzw/aisbl) and foundations.
 - An application can't be submitted after the call has closed.
@@ -46,7 +48,8 @@ Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGr
 - Applicants only see their own applications.
 - Status changes follow a fixed path: `DRAFT -> SUBMITTED -> ASSESSED -> APPROVED | REJECTED`.
 - The person who assessed an application can't also decide on it, and applicants can't assess or decide on their own application.
-- The proposed and granted amounts can't exceed the requested amount, and an application assessed as ineligible can only be rejected.
+- An assessment says for each of the call's conditions whether the application meets it. The application is eligible when it meets them all, and an ineligible one can only be rejected.
+- The proposed and granted amounts can't exceed the requested amount.
 - An approval can't exceed what is left of the call's budget, even when two decision makers approve at the same time.
 - Every decision needs a motivation, and a rejection needs one of the formal grounds (ineligible, budget exhausted, incomplete, insufficient quality). Belgian administrative law requires public decisions to be motivated, so this isn't optional.
 - Every relevant action is written to an audit trail.
