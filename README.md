@@ -9,9 +9,9 @@ I built this to get hands-on with Azure on a project that looks like the applica
 
 This repository holds the backend and its Azure infrastructure. The Angular frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend).
 
-One application from start to finish, in the frontend: the applicant submits it, an assessor assesses it, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
+One application from start to finish, in the frontend: the applicant submits it, an assessor asks for a missing document and assesses the application once the applicant has answered, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
 
-![A walkthrough in English: an applicant submits a draft, an assessor records an assessment, a decision maker approves it, and the applicant sees the decision and a history ending with the decision e-mail](https://raw.githubusercontent.com/AchZak/civicgrant-frontend/develop/docs/walkthrough.gif)
+![A walkthrough in English: an applicant submits a draft, an assessor asks a question, the applicant answers it with a PDF, the assessor records an assessment, a decision maker approves it, and the applicant sees the decision and a history ending with the decision e-mail](https://raw.githubusercontent.com/AchZak/civicgrant-frontend/develop/docs/walkthrough.gif)
 
 ## How it works
 
