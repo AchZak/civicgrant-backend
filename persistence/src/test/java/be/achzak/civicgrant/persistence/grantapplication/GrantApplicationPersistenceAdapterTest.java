@@ -18,6 +18,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationReply;
 import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
@@ -102,7 +103,14 @@ class GrantApplicationPersistenceAdapterTest {
             new UserId("assessor-1"),
             "Où sont les statuts de l'asbl ?",
             Instant.parse("2026-05-01T22:00:00Z"),
-            Instant.parse("2026-04-17T08:00:00Z"));
+            Instant.parse("2026-04-17T08:00:00Z"),
+            null);
+    private static final InformationRequest ANSWERED_REQUEST = new InformationRequest(
+            REQUEST.requestedBy(),
+            REQUEST.question(),
+            REQUEST.replyBy(),
+            REQUEST.requestedAt(),
+            new InformationReply("Les statuts sont joints.", Instant.parse("2026-04-20T18:30:00Z")));
     private static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
     private static final Decision APPROVAL = new Decision.Approval(
             euros("7000.00"), new UserId("decision-maker-1"), "Het project versterkt de buurt.", DECIDED_AT);
@@ -296,7 +304,7 @@ class GrantApplicationPersistenceAdapterTest {
             entityManager.clear();
 
             // when
-            applications.save(awaitingInformation());
+            applications.save(withRequest(ApplicationStatus.INFORMATION_REQUESTED, REQUEST, 0));
 
             // then
             entityManager.clear();
@@ -304,6 +312,26 @@ class GrantApplicationPersistenceAdapterTest {
                     .get()
                     .extracting(GrantApplication::status, GrantApplication::informationRequest)
                     .containsExactly(ApplicationStatus.INFORMATION_REQUESTED, Optional.of(REQUEST));
+        }
+
+        @Test
+        @DisplayName("adds the reply to a stored request")
+        void addsTheReplyToAStoredRequest() {
+            // given
+            applications.save(submitted());
+            entityManager.clear();
+            applications.save(withRequest(ApplicationStatus.INFORMATION_REQUESTED, REQUEST, 0));
+            entityManager.clear();
+
+            // when
+            applications.save(withRequest(ApplicationStatus.SUBMITTED, ANSWERED_REQUEST, 1));
+
+            // then
+            entityManager.clear();
+            assertThat(applications.findById(APPLICATION_ID))
+                    .get()
+                    .extracting(GrantApplication::status, GrantApplication::informationRequest)
+                    .containsExactly(ApplicationStatus.SUBMITTED, Optional.of(ANSWERED_REQUEST));
         }
     }
 
@@ -493,7 +521,7 @@ class GrantApplicationPersistenceAdapterTest {
         return application(PROPOSAL, ApplicationStatus.SUBMITTED, LATER, LATER, 0, List.of(BUDGET), null);
     }
 
-    private static GrantApplication awaitingInformation() {
+    private static GrantApplication withRequest(ApplicationStatus status, InformationRequest request, long version) {
         return GrantApplication.restore(new GrantApplicationSnapshot(
                 APPLICATION_ID,
                 new ApplicationReference("CG-2026-000001"),
@@ -502,14 +530,14 @@ class GrantApplicationPersistenceAdapterTest {
                 new UserId("applicant-1"),
                 PROPOSAL,
                 List.of(BUDGET),
-                ApplicationStatus.INFORMATION_REQUESTED,
+                status,
                 LATER,
-                REQUEST,
+                request,
                 null,
                 null,
                 CREATED_AT,
                 REQUEST.requestedAt(),
-                0));
+                version));
     }
 
     private static GrantApplication assessed(Assessment assessment, long version) {

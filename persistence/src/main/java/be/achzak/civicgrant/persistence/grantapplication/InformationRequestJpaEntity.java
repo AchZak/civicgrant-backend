@@ -12,6 +12,8 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @Table(name = "information_request")
@@ -31,6 +33,12 @@ class InformationRequestJpaEntity {
     private String question;
     private Instant replyBy;
     private Instant requestedAt;
+
+    @Setter(AccessLevel.PACKAGE)
+    private @Nullable String answer;
+
+    @Setter(AccessLevel.PACKAGE)
+    private @Nullable Instant repliedAt;
 
     InformationRequestJpaEntity(
             GrantApplicationJpaEntity grantApplication,

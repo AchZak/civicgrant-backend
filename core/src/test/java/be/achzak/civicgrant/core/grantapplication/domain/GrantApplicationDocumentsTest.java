@@ -6,9 +6,13 @@ import static be.achzak.civicgrant.core.common.domain.identity.Actors.anAssessor
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.anotherApplicant;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallBuilder.CLOSES_AT;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallBuilder.aFundingCall;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.INFORMATION_REQUESTED_AT;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.SUBMITTED_AT;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aDraftApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSubmittedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSupportingDocument;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSupportingDocumentUploadedAt;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.anApplicationAwaitingInformation;
 import static be.achzak.civicgrant.core.grantapplication.domain.PdfFiles.aPdf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -175,6 +179,59 @@ class GrantApplicationDocumentsTest {
             // then
             assertThatDomainException(thrown).isConflict().hasCode("APPLICATION_NOT_DRAFT");
             assertThat(application.documents()).containsExactly(document);
+        }
+    }
+
+    @Nested
+    @DisplayName("Completing an application the assessor asked about")
+    class CompletingTheApplication {
+
+        @Test
+        @DisplayName("attaches a document, even once the call has closed")
+        void attachesADocumentEvenOnceTheCallHasClosed() {
+            // given
+            GrantApplication application = anApplicationAwaitingInformation()
+                    .forCall(call)
+                    .withoutDocuments()
+                    .build();
+
+            // when
+            SupportingDocument document = application.attachDocument(
+                    "statuten.pdf", "application/pdf", aPdf(), call, anApplicant(), CLOSES_AT);
+
+            // then
+            assertThat(application.documents()).containsExactly(document);
+        }
+
+        @Test
+        @DisplayName("removes a document added since the question")
+        void removesADocumentAddedSinceTheQuestion() {
+            // given
+            SupportingDocument added = aSupportingDocumentUploadedAt(INFORMATION_REQUESTED_AT.plusSeconds(60));
+            GrantApplication application =
+                    anApplicationAwaitingInformation().withDocuments(added).build();
+
+            // when
+            application.removeDocument(added.id(), anApplicant(), NOW);
+
+            // then
+            assertThat(application.documents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("keeps the documents that were submitted")
+        void keepsTheDocumentsThatWereSubmitted() {
+            // given
+            SupportingDocument submitted = aSupportingDocumentUploadedAt(SUBMITTED_AT);
+            GrantApplication application =
+                    anApplicationAwaitingInformation().withDocuments(submitted).build();
+
+            // when
+            Throwable thrown = catchThrowable(() -> application.removeDocument(submitted.id(), anApplicant(), NOW));
+
+            // then
+            assertThatDomainException(thrown).isConflict().hasCode("DOCUMENT_ALREADY_SUBMITTED");
+            assertThat(application.documents()).containsExactly(submitted);
         }
     }
 

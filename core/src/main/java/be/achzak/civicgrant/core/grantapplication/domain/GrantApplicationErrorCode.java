@@ -3,6 +3,8 @@ package be.achzak.civicgrant.core.grantapplication.domain;
 import be.achzak.civicgrant.core.common.domain.error.ErrorCode;
 
 public enum GrantApplicationErrorCode implements ErrorCode {
+    ANSWER_REQUIRED,
+    ANSWER_TOO_LONG,
     APPLICATION_NOT_ASSESSED,
     APPLICATION_NOT_DRAFT,
     APPLICATION_NOT_FOUND,
@@ -13,6 +15,7 @@ public enum GrantApplicationErrorCode implements ErrorCode {
     ASSESSMENT_NOT_FOUND,
     CONDITION_CHECKS_INCOMPLETE,
     CONFLICT_OF_INTEREST,
+    DOCUMENT_ALREADY_SUBMITTED,
     DOCUMENT_EMPTY,
     DOCUMENT_NAME_INVALID,
     DOCUMENT_NOT_FOUND,
@@ -22,6 +25,7 @@ public enum GrantApplicationErrorCode implements ErrorCode {
     GRANTED_AMOUNT_EXCEEDS_REQUESTED,
     INELIGIBLE_APPLICATION_CANNOT_BE_APPROVED,
     INFORMATION_ALREADY_REQUESTED,
+    INFORMATION_NOT_AWAITED,
     INFORMATION_STILL_AWAITED,
     LEGAL_FORM_NOT_ELIGIBLE,
     MOTIVATION_REQUIRED,

@@ -37,7 +37,7 @@ public final class GrantApplicationBuilder {
         this.status = status;
         if (status == ApplicationStatus.INFORMATION_REQUESTED) {
             this.informationRequest = new InformationRequest(
-                    anAssessor().id(), "Waar zijn de statuten van de vzw?", REPLY_BY, INFORMATION_REQUESTED_AT);
+                    anAssessor().id(), "Waar zijn de statuten van de vzw?", REPLY_BY, INFORMATION_REQUESTED_AT, null);
         }
         if (EnumSet.of(ApplicationStatus.ASSESSED, ApplicationStatus.APPROVED, ApplicationStatus.REJECTED)
                 .contains(status)) {
@@ -90,8 +90,12 @@ public final class GrantApplicationBuilder {
     }
 
     public static SupportingDocument aSupportingDocument() {
+        return aSupportingDocumentUploadedAt(CREATED_AT);
+    }
+
+    public static SupportingDocument aSupportingDocumentUploadedAt(Instant uploadedAt) {
         return new SupportingDocument(
-                DocumentId.generate(), "begroting.pdf", 245_760, anApplicant().id(), CREATED_AT);
+                DocumentId.generate(), "begroting.pdf", 245_760, anApplicant().id(), uploadedAt);
     }
 
     public GrantApplicationBuilder withId(ApplicationId id) {

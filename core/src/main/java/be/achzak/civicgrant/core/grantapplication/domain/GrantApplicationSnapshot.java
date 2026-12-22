@@ -46,13 +46,14 @@ public record GrantApplicationSnapshot(
                     + (submittedAt == null ? " without" : " with") + " a submission time");
         }
         boolean requestMatchesStatus = switch (status) {
-            case DRAFT, SUBMITTED -> informationRequest == null;
-            case INFORMATION_REQUESTED -> informationRequest != null;
+            case DRAFT -> informationRequest == null;
+            case SUBMITTED -> informationRequest == null || informationRequest.reply() != null;
+            case INFORMATION_REQUESTED -> informationRequest != null && informationRequest.reply() == null;
             case ASSESSED, APPROVED, REJECTED -> true;
         };
         if (!requestMatchesStatus) {
             throw new IllegalArgumentException("Application " + reference.value() + " is " + status
-                    + (informationRequest == null ? " without" : " with") + " a request for information");
+                    + ", which its request for information doesn't match: " + informationRequest);
         }
         if (ASSESSED_OR_LATER.contains(status) != (assessment != null)) {
             throw new IllegalArgumentException("Application " + reference.value() + " is " + status

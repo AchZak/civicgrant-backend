@@ -10,6 +10,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
@@ -56,7 +57,11 @@ class BusinessMetricsListener {
                 grantedAmounts.record(inEuros(approval.grantedAmount()));
             }
             case ApplicationRejected _ -> rejected.increment();
-            case ApplicationEdited _, DocumentAttached _, DocumentRemoved _, InformationRequested _ -> {
+            case ApplicationEdited _,
+                    DocumentAttached _,
+                    DocumentRemoved _,
+                    InformationRequested _,
+                    InformationProvided _ -> {
                 // Not a step every application goes through.
             }
         }

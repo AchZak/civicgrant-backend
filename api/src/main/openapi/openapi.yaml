@@ -39,7 +39,7 @@ tags:
   - name: Submissions
     description: The submission of a draft application
   - name: SupportingDocuments
-    description: PDF documents attached to a draft application
+    description: PDF documents attached to an application
   - name: InformationRequests
     description: The question an assessor asks when something is missing from a submitted application
   - name: Assessments
@@ -405,8 +405,9 @@ paths:
       operationId: submitApplication
       summary: Submit a draft
       description: |
-        Role: APPLICANT, the application's own applicant. A submitted application
-        can no longer be changed.
+        Role: APPLICANT, the application's own applicant. The project proposal and the
+        documents of a submitted application can no longer be changed; an applicant asked
+        for missing information can still add documents.
 
         Problems: 400 `submissionBeforeOpeningDate`, `submissionAfterClosingDate`,
         `supportingDocumentRequired`, `requestedAmountExceedsCap`;
@@ -460,10 +461,11 @@ paths:
     post:
       tags: [SupportingDocuments]
       operationId: attachDocument
-      summary: Attach a PDF document to a draft
+      summary: Attach a PDF document
       description: |
-        Role: APPLICANT, the application's own applicant. One PDF file of at most
-        10 MiB per request.
+        Role: APPLICANT, the application's own applicant, to a draft or while an assessor
+        waits for missing information, even once the call has closed. One PDF file of at
+        most 10 MiB per request.
 
         Problems: 400 `documentNotPdf`, `documentEmpty`, `documentTooLarge`,
         `documentNameInvalid`, `fundingCallClosed`; 403 `notTheApplicant`;
@@ -530,11 +532,13 @@ paths:
     delete:
       tags: [SupportingDocuments]
       operationId: removeDocument
-      summary: Remove a document from a draft
+      summary: Remove a document
       description: |
-        Role: APPLICANT, the application's own applicant.
+        Role: APPLICANT, the application's own applicant, from a draft. While an assessor
+        waits for missing information, only a document added since the submission.
 
-        Problems: 403 `notTheApplicant`; 409 `applicationNotDraft`.
+        Problems: 403 `notTheApplicant`; 409 `applicationNotDraft`,
+        `documentAlreadySubmitted`.
       responses:
         '204':
           description: The document was removed
@@ -638,6 +642,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InformationRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+
+  /applications/{applicationId}/informationRequest/reply:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [InformationRequests]
+      operationId: replyToInformationRequest
+      summary: Reply to the request for information
+      description: |
+        Role: APPLICANT, the application's own applicant. The application goes back to the
+        assessors. Documents that belong to the reply are attached first. A reply after
+        `replyBy` still counts, as long as the application hasn't been assessed.
+
+        Problems: 400 `answerRequired`, `answerTooLong`; 403 `notTheApplicant`;
+        409 `informationNotAwaited`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InformationReplyRequest'
+      responses:
+        '201':
+          description: The reply
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationReply'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+    get:
+      tags: [InformationRequests]
+      operationId: getInformationReply
+      summary: Get the applicant's reply
+      description: |
+        Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
+        404 while there's no reply.
+      responses:
+        '200':
+          description: The reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationReply'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -796,8 +865,8 @@ paths:
       summary: List the steps of an application
       description: |
         Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
-        Its milestones (created, submitted, information requested, assessed, approved or
-        rejected) and the e-mails sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
+        Its milestones (created, submitted, information requested and provided, assessed,
+        approved or rejected) and the e-mails sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
         it over for delivery, not when it reached the inbox, so it shows a few seconds
         after its step. Edits and documents aren't listed, and no step says who took it.
       responses:
@@ -1419,6 +1488,31 @@ components:
         requestedAt:
           type: string
           format: date-time
+        reply:
+          $ref: '#/components/schemas/InformationReply'
+
+    InformationReplyRequest:
+      description: The applicant's answer to the question
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          description: At most 4000 characters
+          type: string
+          maxLength: 4000
+          example: De statuten zitten bij de documenten.
+
+    InformationReply:
+      description: The applicant's reply. A request nobody replied to leaves it out.
+      type: object
+      required: [answer, repliedAt]
+      properties:
+        answer:
+          type: string
+          example: De statuten zitten bij de documenten.
+        repliedAt:
+          type: string
+          format: date-time
 
     Recommendation:
       description: The assessor's recommendation
@@ -1536,7 +1630,16 @@ components:
         A step in an application's history. RECEIPT_EMAILED and DECISION_EMAILED are the
         e-mails to the applicant; the one about a decision never gives the outcome.
       type: string
-      enum: [CREATED, SUBMITTED, RECEIPT_EMAILED, INFORMATION_REQUESTED, ASSESSED, APPROVED, REJECTED, DECISION_EMAILED]
+      enum:
+        - CREATED
+        - SUBMITTED
+        - RECEIPT_EMAILED
+        - INFORMATION_REQUESTED
+        - INFORMATION_PROVIDED
+        - ASSESSED
+        - APPROVED
+        - REJECTED
+        - DECISION_EMAILED
 
     HistoryEntry:
       description: One step in an application's history

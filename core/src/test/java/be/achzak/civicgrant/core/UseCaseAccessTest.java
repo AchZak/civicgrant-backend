@@ -50,6 +50,7 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.GetDocumen
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RecordAssessmentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentCommand;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.ReplyToInformationRequestCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
@@ -69,6 +70,7 @@ import be.achzak.civicgrant.core.grantapplication.application.service.GetDocumen
 import be.achzak.civicgrant.core.grantapplication.application.service.RecordAssessmentService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RejectApplicationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RemoveDocumentService;
+import be.achzak.civicgrant.core.grantapplication.application.service.ReplyToInformationRequestService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RequestInformationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.SearchApplicationsService;
 import be.achzak.civicgrant.core.grantapplication.application.service.SubmitApplicationService;
@@ -234,6 +236,12 @@ class UseCaseAccessTest {
                                     "Waar zijn de statuten van de vzw?",
                                     NOW.plus(Duration.ofDays(14)),
                                     actor))),
+            useCase(
+                    "reply to a request for information",
+                    EnumSet.of(APPLICANT),
+                    actor -> new ReplyToInformationRequestService(applications(), events(), CLOCK)
+                            .reply(new ReplyToInformationRequestCommand(
+                                    APPLICATION, "De statuten zitten erbij.", actor))),
             useCase(
                     "record an assessment",
                     EnumSet.of(ASSESSOR),

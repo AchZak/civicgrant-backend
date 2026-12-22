@@ -17,6 +17,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.event.OrganisationEvent;
 import be.achzak.civicgrant.core.organisation.domain.event.OrganisationRegistered;
@@ -110,6 +111,7 @@ public record AuditEntry(
                         requested,
                         AuditAction.INFORMATION_REQUESTED,
                         Map.of("replyBy", requested.replyBy().toString()));
+            case InformationProvided provided -> entry(subject, provided, AuditAction.INFORMATION_PROVIDED, Map.of());
             case AssessmentRecorded assessed ->
                 entry(subject, assessed, AuditAction.ASSESSMENT_RECORDED, assessmentDetails(assessed));
             case ApplicationApproved approved ->

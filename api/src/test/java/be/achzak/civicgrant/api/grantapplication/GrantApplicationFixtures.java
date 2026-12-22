@@ -12,6 +12,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
 import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationReply;
 import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
@@ -35,6 +36,7 @@ final class GrantApplicationFixtures {
     static final Instant SUBMITTED_AT = Instant.parse("2026-04-20T15:30:00Z");
     static final Instant INFORMATION_REQUESTED_AT = Instant.parse("2026-04-22T08:00:00Z");
     static final Instant REPLY_BY = Instant.parse("2026-05-06T22:00:00Z");
+    static final Instant REPLIED_AT = Instant.parse("2026-04-25T18:45:00Z");
     static final Instant ASSESSED_AT = Instant.parse("2026-05-04T14:00:00Z");
     static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
     private static final UserId DECISION_MAKER = new UserId("decision-maker-1");
@@ -63,12 +65,26 @@ final class GrantApplicationFixtures {
                 aProposal(Language.NL),
                 ApplicationStatus.INFORMATION_REQUESTED,
                 SUBMITTED_AT,
-                new InformationRequest(
-                        new UserId("assessor-1"),
-                        "Waar zijn de statuten van de vzw?",
-                        REPLY_BY,
-                        INFORMATION_REQUESTED_AT),
+                aRequestForInformation(null),
                 INFORMATION_REQUESTED_AT);
+    }
+
+    static GrantApplication anApplicationWithAReply() {
+        return application(
+                aProposal(Language.NL),
+                ApplicationStatus.SUBMITTED,
+                SUBMITTED_AT,
+                aRequestForInformation(new InformationReply("De statuten zitten bij de documenten.", REPLIED_AT)),
+                REPLIED_AT);
+    }
+
+    private static InformationRequest aRequestForInformation(InformationReply reply) {
+        return new InformationRequest(
+                new UserId("assessor-1"),
+                "Waar zijn de statuten van de vzw?",
+                REPLY_BY,
+                INFORMATION_REQUESTED_AT,
+                reply);
     }
 
     static GrantApplication anAssessedApplication() {

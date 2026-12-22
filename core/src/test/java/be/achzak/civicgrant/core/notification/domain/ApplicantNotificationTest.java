@@ -29,6 +29,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
@@ -196,6 +197,9 @@ class ApplicantNotificationTest {
                 named(
                         "request for information",
                         new InformationRequested(APPLICATION, NOW, anAssessor().id(), NOW)),
+                named(
+                        "reply",
+                        new InformationProvided(APPLICATION, anApplicant().id(), NOW)),
                 named(
                         "assessment",
                         new AssessmentRecorded(

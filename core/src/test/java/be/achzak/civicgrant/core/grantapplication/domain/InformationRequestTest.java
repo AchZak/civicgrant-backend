@@ -40,7 +40,7 @@ class InformationRequestTest {
             InformationRequest request = ask(QUESTION, replyBy, now);
 
             // then
-            assertThat(request).isEqualTo(new InformationRequest(anAssessor().id(), QUESTION, replyBy, now));
+            assertThat(request).isEqualTo(new InformationRequest(anAssessor().id(), QUESTION, replyBy, now, null));
         }
 
         @Test

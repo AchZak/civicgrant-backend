@@ -25,6 +25,8 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectAppl
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentUseCase;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.ReplyToInformationRequestCommand;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.ReplyToInformationRequestUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
@@ -68,6 +70,9 @@ class GrantApplicationWiringTest {
 
     @Autowired
     private RequestInformationUseCase requestInformation;
+
+    @Autowired
+    private ReplyToInformationRequestUseCase replyToInformationRequest;
 
     @Autowired
     private RecordAssessmentUseCase recordAssessment;
@@ -253,6 +258,31 @@ class GrantApplicationWiringTest {
                             "DOCUMENT_ATTACHED",
                             "APPLICATION_SUBMITTED",
                             "INFORMATION_REQUESTED");
+        }
+
+        @Test
+        @DisplayName("stores the applicant's reply and writes its audit entry")
+        void storesTheApplicantsReplyAndWritesItsAuditEntry() {
+            // given
+            Actor applicant = new Actor(new UserId("applicant-1"), Set.of(Role.APPLICANT));
+            Actor assessor = new Actor(new UserId("assessor-1"), Set.of(Role.ASSESSOR));
+            ApplicationId id = fixtures.aSubmittedApplication("NBH-REPLY", "0433001268", applicant);
+            requestInformation.request(new RequestInformationCommand(
+                    id, "Waar zijn de statuten van de vzw?", Instant.now().plus(Duration.ofDays(14)), assessor));
+
+            // when
+            replyToInformationRequest.reply(
+                    new ReplyToInformationRequestCommand(id, "De statuten zitten erbij.", applicant));
+
+            // then
+            assertThat(jdbc.sql("""
+                            SELECT a.status || ' ' || r.answer
+                            FROM civicgrant.grant_application a
+                            JOIN civicgrant.information_request r ON r.grant_application_id = a.id
+                            WHERE a.id = :id
+                            """).param("id", id.value()).query(String.class).single())
+                    .isEqualTo("SUBMITTED De statuten zitten erbij.");
+            assertThat(auditedEventTypesOf(id)).contains("INFORMATION_REQUESTED", "INFORMATION_PROVIDED");
         }
     }
 

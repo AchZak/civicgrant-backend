@@ -17,6 +17,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import java.time.Instant;
 import java.util.Objects;
@@ -69,6 +70,7 @@ public record ApplicantNotification(
             case DocumentAttached _ -> Optional.empty();
             case DocumentRemoved _ -> Optional.empty();
             case InformationRequested _ -> Optional.empty();
+            case InformationProvided _ -> Optional.empty();
             case AssessmentRecorded _ -> Optional.empty();
         };
     }

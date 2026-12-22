@@ -203,6 +203,35 @@ class GrantApplicationTest {
         }
 
         @Test
+        @DisplayName("restores a submitted application with the information its applicant gave")
+        void restoresSubmittedApplicationWithTheInformationGiven() {
+            // given
+            InformationRequest answered = new InformationRequest(
+                    anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, new InformationReply("In bijlage.", NOW));
+
+            // when
+            GrantApplication restored =
+                    GrantApplication.restore(snapshot(ApplicationStatus.SUBMITTED, NOW, answered, null, null));
+
+            // then
+            assertThat(restored.informationRequest()).contains(answered);
+        }
+
+        @Test
+        @DisplayName("refuses a stored draft with a request for information")
+        void refusesStoredDraftWithARequestForInformation() {
+            // given
+            InformationRequest request =
+                    new InformationRequest(anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, null);
+
+            // when
+            Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.DRAFT, null, request, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
         @DisplayName("refuses a stored application waiting for information without its request")
         void refusesStoredApplicationWaitingForInformationWithoutItsRequest() {
             // when
@@ -217,10 +246,26 @@ class GrantApplicationTest {
         @DisplayName("refuses a stored submitted application with a request nobody answered")
         void refusesStoredSubmittedApplicationWithAnUnansweredRequest() {
             // given
-            InformationRequest request = new InformationRequest(anAssessor().id(), "Waar zijn de statuten?", NOW, NOW);
+            InformationRequest request =
+                    new InformationRequest(anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, null);
 
             // when
             Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.SUBMITTED, NOW, request, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a stored application waiting for information that was already given")
+        void refusesStoredApplicationWaitingForInformationAlreadyGiven() {
+            // given
+            InformationRequest answered = new InformationRequest(
+                    anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, new InformationReply("In bijlage.", NOW));
+
+            // when
+            Throwable thrown =
+                    catchThrowable(() -> snapshot(ApplicationStatus.INFORMATION_REQUESTED, NOW, answered, null, null));
 
             // then
             assertThat(thrown).isInstanceOf(IllegalArgumentException.class);

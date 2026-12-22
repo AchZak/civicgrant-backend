@@ -6,10 +6,12 @@ import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplication
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.APPLICATION_NOT_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.ASSESSMENT_NOT_FOUND;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.CONFLICT_OF_INTEREST;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_ALREADY_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_NOT_FOUND;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_CLOSED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INELIGIBLE_APPLICATION_CANNOT_BE_APPROVED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_ALREADY_REQUESTED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_NOT_AWAITED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_STILL_AWAITED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.NOT_THE_APPLICANT;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.REQUESTED_AMOUNT_EXCEEDS_CAP;
@@ -38,6 +40,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.Organisation;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
@@ -141,9 +144,11 @@ public final class GrantApplication {
             Actor actor,
             Instant now) {
         ensureActingApplicant(actor);
-        ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
         ensureSameCall(fundingCall);
-        ensureAcceptsDrafts(fundingCall, now);
+        if (status != ApplicationStatus.INFORMATION_REQUESTED) {
+            ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
+            ensureAcceptsDrafts(fundingCall, now);
+        }
         SupportingDocument document =
                 SupportingDocument.upload(fileName, declaredContentType, content, actor.id(), now);
         documents.add(document);
@@ -154,10 +159,16 @@ public final class GrantApplication {
 
     public void removeDocument(DocumentId documentId, Actor actor, Instant now) {
         ensureActingApplicant(actor);
-        ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
-        if (!documents.removeIf(document -> document.id().equals(documentId))) {
-            throw documentNotFound(documentId);
+        if (status != ApplicationStatus.INFORMATION_REQUESTED) {
+            ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
         }
+        SupportingDocument document = document(documentId, actor);
+        if (submittedAt != null && !document.uploadedAt().isAfter(submittedAt)) {
+            throw new ConflictException(
+                    DOCUMENT_ALREADY_SUBMITTED,
+                    "Document " + documentId.value() + " was submitted with application " + reference.value());
+        }
+        documents.remove(document);
         updatedAt = now;
         events.add(new DocumentRemoved(id, documentId, actor.id(), now));
     }
@@ -167,7 +178,9 @@ public final class GrantApplication {
         return documents.stream()
                 .filter(document -> document.id().equals(documentId))
                 .findFirst()
-                .orElseThrow(() -> documentNotFound(documentId));
+                .orElseThrow(() -> new NotFoundException(
+                        DOCUMENT_NOT_FOUND,
+                        "Document " + documentId.value() + " not found in application " + reference.value()));
     }
 
     public Assessment assessmentFor(Actor reader) {
@@ -178,12 +191,6 @@ public final class GrantApplication {
                     ASSESSMENT_NOT_FOUND, "Application " + reference.value() + " hasn't been assessed");
         }
         return assessment;
-    }
-
-    private NotFoundException documentNotFound(DocumentId documentId) {
-        return new NotFoundException(
-                DOCUMENT_NOT_FOUND,
-                "Document " + documentId.value() + " not found in application " + reference.value());
     }
 
     public void submit(FundingCall fundingCall, Actor actor, Instant now) {
@@ -226,6 +233,15 @@ public final class GrantApplication {
         status = ApplicationStatus.INFORMATION_REQUESTED;
         updatedAt = now;
         events.add(new InformationRequested(id, replyBy, assessor.id(), now));
+    }
+
+    public void replyToInformationRequest(String answer, Actor actor, Instant now) {
+        ensureActingApplicant(actor);
+        ensureStatus(ApplicationStatus.INFORMATION_REQUESTED, INFORMATION_NOT_AWAITED);
+        informationRequest = openInformationRequest().answeredWith(InformationReply.give(answer, now));
+        status = ApplicationStatus.SUBMITTED;
+        updatedAt = now;
+        events.add(new InformationProvided(id, actor.id(), now));
     }
 
     public void recordAssessment(
@@ -331,13 +347,16 @@ public final class GrantApplication {
             ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
             return;
         }
-        InformationRequest request =
-                Objects.requireNonNull(informationRequest, "an application waiting for information has its request");
+        InformationRequest request = openInformationRequest();
         if (!request.isOverdueAt(now)) {
             throw new ConflictException(
                     INFORMATION_STILL_AWAITED,
                     "The applicant of application " + reference.value() + " can reply until " + request.replyBy());
         }
+    }
+
+    private InformationRequest openInformationRequest() {
+        return Objects.requireNonNull(informationRequest, "an application waiting for information has its request");
     }
 
     private void ensureSameCall(FundingCall fundingCall) {

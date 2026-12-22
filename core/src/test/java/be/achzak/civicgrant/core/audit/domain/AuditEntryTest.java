@@ -24,6 +24,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationSubmit
 import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorded;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.EnterpriseNumber;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
@@ -158,6 +159,18 @@ class AuditEntryTest {
         // then
         assertThat(entry.action()).isEqualTo(AuditAction.INFORMATION_REQUESTED);
         assertThat(entry.details()).isEqualTo(Map.of("replyBy", "2026-04-29T22:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("records a reply without its text")
+    void recordsAReplyWithoutItsText() {
+        // when
+        AuditEntry entry = AuditEntry.from(
+                new InformationProvided(APPLICATION, anApplicant().id(), NOW));
+
+        // then
+        assertThat(entry.action()).isEqualTo(AuditAction.INFORMATION_PROVIDED);
+        assertThat(entry.details()).isEmpty();
     }
 
     @Test

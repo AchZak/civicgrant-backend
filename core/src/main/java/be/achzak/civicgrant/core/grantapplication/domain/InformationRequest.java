@@ -10,8 +10,14 @@ import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-public record InformationRequest(UserId requestedBy, String question, Instant replyBy, Instant requestedAt) {
+public record InformationRequest(
+        UserId requestedBy,
+        String question,
+        Instant replyBy,
+        Instant requestedAt,
+        @Nullable InformationReply reply) {
 
     public static final int MAX_QUESTION_LENGTH = 4_000;
 
@@ -36,7 +42,11 @@ public record InformationRequest(UserId requestedBy, String question, Instant re
             throw new BusinessRuleViolationException(
                     REPLY_DATE_TOO_LATE, "An applicant gets at most 30 days to reply, not until " + replyBy);
         }
-        return new InformationRequest(requestedBy, validQuestion, replyBy, requestedAt);
+        return new InformationRequest(requestedBy, validQuestion, replyBy, requestedAt, null);
+    }
+
+    InformationRequest answeredWith(InformationReply given) {
+        return new InformationRequest(requestedBy, question, replyBy, requestedAt, given);
     }
 
     public boolean isOverdueAt(Instant moment) {

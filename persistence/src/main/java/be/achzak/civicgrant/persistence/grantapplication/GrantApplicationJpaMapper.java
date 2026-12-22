@@ -13,6 +13,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationReply;
 import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
@@ -91,12 +92,7 @@ final class GrantApplicationJpaMapper {
         entity.setSubmittedAt(application.submittedAt().orElse(null));
         entity.setUpdatedAt(application.updatedAt());
         updateDocuments(entity, application);
-        if (entity.getInformationRequest() == null) {
-            application
-                    .informationRequest()
-                    .map(request -> toEntity(entity, request))
-                    .ifPresent(entity::setInformationRequest);
-        }
+        application.informationRequest().ifPresent(request -> updateInformationRequest(entity, request));
         if (entity.getAssessment() == null) {
             application
                     .assessment()
@@ -105,6 +101,19 @@ final class GrantApplicationJpaMapper {
         }
         if (entity.getDecision() == null) {
             application.decision().map(decision -> toEntity(entity, decision)).ifPresent(entity::setDecision);
+        }
+    }
+
+    private static void updateInformationRequest(GrantApplicationJpaEntity application, InformationRequest request) {
+        InformationRequestJpaEntity entity = application.getInformationRequest();
+        if (entity == null) {
+            entity = toEntity(application, request);
+            application.setInformationRequest(entity);
+        }
+        InformationReply reply = request.reply();
+        if (reply != null) {
+            entity.setAnswer(reply.answer());
+            entity.setRepliedAt(reply.repliedAt());
         }
     }
 
@@ -123,7 +132,16 @@ final class GrantApplicationJpaMapper {
                 new UserId(entity.getRequestedByOid()),
                 entity.getQuestion(),
                 entity.getReplyBy(),
-                entity.getRequestedAt());
+                entity.getRequestedAt(),
+                replyOf(entity));
+    }
+
+    private static @Nullable InformationReply replyOf(InformationRequestJpaEntity entity) {
+        String answer = entity.getAnswer();
+        return answer == null
+                ? null
+                : new InformationReply(
+                        answer, Objects.requireNonNull(entity.getRepliedAt(), "an answer is stored with its moment"));
     }
 
     private static DecisionJpaEntity toEntity(GrantApplicationJpaEntity application, Decision decision) {

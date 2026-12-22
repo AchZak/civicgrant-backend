@@ -19,6 +19,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
 import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import io.micrometer.core.instrument.Counter;
@@ -141,7 +142,8 @@ class BusinessMetricsListenerTest {
                         "document attached", new DocumentAttached(APPLICATION, DocumentId.generate(), ACTOR, NOW))),
                 Arguments.of(
                         named("document removed", new DocumentRemoved(APPLICATION, DocumentId.generate(), ACTOR, NOW))),
-                Arguments.of(named("information requested", new InformationRequested(APPLICATION, NOW, ACTOR, NOW))));
+                Arguments.of(named("information requested", new InformationRequested(APPLICATION, NOW, ACTOR, NOW))),
+                Arguments.of(named("information provided", new InformationProvided(APPLICATION, ACTOR, NOW))));
     }
 
     private Map<String, Double> applicationCounts() {

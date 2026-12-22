@@ -5,10 +5,11 @@ import static be.achzak.civicgrant.core.common.domain.identity.Actors.aDecisionM
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.anApplicant;
 import static be.achzak.civicgrant.core.common.domain.identity.Actors.anAssessor;
 import static be.achzak.civicgrant.core.fundingcall.domain.FundingCallBuilder.aFundingCall;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.INFORMATION_REQUESTED_AT;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aDraftApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aRejectedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSubmittedApplication;
-import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSupportingDocument;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSupportingDocumentUploadedAt;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.anApplicationAwaitingInformation;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.anApprovedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.anAssessedApplication;
@@ -36,21 +37,19 @@ class GrantApplicationLifecycleTest {
 
     private static final Instant NOW = Instant.parse("2026-04-15T10:00:00Z");
     private static final FundingCall CALL = aFundingCall().build();
-    private static final SupportingDocument DOCUMENT = aSupportingDocument();
+    private static final SupportingDocument DOCUMENT =
+            aSupportingDocumentUploadedAt(INFORMATION_REQUESTED_AT.plusSeconds(60));
 
     enum Action {
         EDIT(
                 Set.of(ApplicationStatus.DRAFT),
-                ApplicationStatus.DRAFT,
                 application -> application.edit(aProjectProposal().build(), CALL, anApplicant(), NOW)),
         ATTACH_DOCUMENT(
-                Set.of(ApplicationStatus.DRAFT),
-                ApplicationStatus.DRAFT,
+                Set.of(ApplicationStatus.DRAFT, ApplicationStatus.INFORMATION_REQUESTED),
                 application -> application.attachDocument(
                         "offerte.pdf", SupportingDocument.CONTENT_TYPE, aPdf(), CALL, anApplicant(), NOW)),
         REMOVE_DOCUMENT(
-                Set.of(ApplicationStatus.DRAFT),
-                ApplicationStatus.DRAFT,
+                Set.of(ApplicationStatus.DRAFT, ApplicationStatus.INFORMATION_REQUESTED),
                 application -> application.removeDocument(DOCUMENT.id(), anApplicant(), NOW)),
         SUBMIT(
                 Set.of(ApplicationStatus.DRAFT),
@@ -61,6 +60,10 @@ class GrantApplicationLifecycleTest {
                 ApplicationStatus.INFORMATION_REQUESTED,
                 application -> application.requestInformation(
                         "Waar zijn de statuten van de vzw?", NOW.plus(Duration.ofDays(14)), anAssessor(), NOW)),
+        REPLY(
+                Set.of(ApplicationStatus.INFORMATION_REQUESTED),
+                ApplicationStatus.SUBMITTED,
+                application -> application.replyToInformationRequest("De statuten zitten erbij.", anApplicant(), NOW)),
         RECORD_ASSESSMENT(
                 Set.of(ApplicationStatus.SUBMITTED, ApplicationStatus.INFORMATION_REQUESTED),
                 ApplicationStatus.ASSESSED,
@@ -85,10 +88,18 @@ class GrantApplicationLifecycleTest {
         private final ApplicationStatus to;
         private final Consumer<GrantApplication> perform;
 
+        Action(Set<ApplicationStatus> from, Consumer<GrantApplication> perform) {
+            this(from, null, perform);
+        }
+
         Action(Set<ApplicationStatus> from, ApplicationStatus to, Consumer<GrantApplication> perform) {
             this.from = from;
             this.to = to;
             this.perform = perform;
+        }
+
+        private ApplicationStatus statusAfter(ApplicationStatus before) {
+            return to == null ? before : to;
         }
     }
 
@@ -118,7 +129,7 @@ class GrantApplicationLifecycleTest {
 
     @ParameterizedTest(name = "{0} on a {1} application")
     @MethodSource("allowedTransitions")
-    @DisplayName("allows each action in its own statuses, moving to the next one")
+    @DisplayName("allows each action in its own statuses, moving to the next one or staying")
     void allowsEachActionInItsOwnStatuses(Action action, ApplicationStatus status) {
         // given
         GrantApplication application = inStatus(status);
@@ -127,7 +138,7 @@ class GrantApplicationLifecycleTest {
         action.perform.accept(application);
 
         // then
-        assertThat(application.status()).isEqualTo(action.to);
+        assertThat(application.status()).isEqualTo(action.statusAfter(status));
         assertThat(application.pullEvents()).hasSize(1);
     }
 
