@@ -9,7 +9,7 @@ I built this to get hands-on with Azure on a project that looks like the applica
 
 This repository holds the backend and its Azure infrastructure. The Angular frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend).
 
-One application from start to finish, in the frontend: the applicant submits it, an assessor assesses it, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the two e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
+One application from start to finish, in the frontend: the applicant submits it, an assessor assesses it, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
 
 ![A walkthrough in English: an applicant submits a draft, an assessor records an assessment, a decision maker approves it, and the applicant sees the decision and a history ending with the decision e-mail](https://raw.githubusercontent.com/AchZak/civicgrant-frontend/develop/docs/walkthrough.gif)
 
@@ -18,9 +18,9 @@ One application from start to finish, in the frontend: the applicant submits it,
 A programme manager opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date. The call says what the money is for and lists the conditions an application must meet.
 
 1. An organisation creates an application in Dutch or French, attaches a PDF and submits it before the deadline.
-2. A civil servant checks each of the call's conditions, writes an assessment and proposes an amount.
+2. A civil servant checks each of the call's conditions, writes an assessment and proposes an amount. When something is missing, they first ask the applicant for it and give a date to reply by.
 3. A decision maker approves or rejects. Every approval is taken from the call's budget.
-4. The applicant follows the status of their application and sees the outcome with its motivation. An e-mail tells them when the application is received and when a decision is available; the outcome itself is only shown after signing in.
+4. The applicant follows the status of their application and sees the outcome with its motivation. An e-mail tells them when the application is received, when an assessor has a question and when a decision is available; the question and the outcome are only shown after signing in.
 
 Applications are evaluated one by one as they come in (rolling evaluation). Good projects are funded until the budget runs out. It's a common model for smaller grants, and it keeps the project about the workflow: no scoring criteria, no ranking step, no bulk decisions.
 
@@ -28,8 +28,8 @@ Applications are evaluated one by one as they come in (rolling evaluation). Good
 
 | Role | Can do |
 |---|---|
-| Applicant | Create, edit and submit their own applications, upload documents, follow progress |
-| Assessor | See submitted applications, record an assessment |
+| Applicant | Create, edit and submit their own applications, upload documents, answer an assessor's question, follow progress |
+| Assessor | See submitted applications, ask the applicant for missing information, record an assessment |
 | Decision maker | Approve or reject assessed applications |
 | Programme manager | Open funding calls, with their purpose, conditions, dates and budget, correct them until they open, and follow them before, during and after their submission period |
 
@@ -45,9 +45,12 @@ Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGr
 - An application can't be submitted after the call has closed.
 - The requested amount can't exceed the call's per-application cap, or the total cost of the project.
 - An application needs at least one supporting document, a PDF of at most 10 MB, before it can be submitted.
+- An assessor can ask the applicant for missing information once per application: one question, with 7 to 30 days to reply.
+- The applicant replies with an answer and can add documents, even after the call has closed. The project proposal and the documents already submitted stay as they were.
+- Once the reply date has passed, the application can be assessed without an answer. A late reply still counts as long as there's no assessment.
 - Applicants only see their own applications.
-- Status changes follow a fixed path: `DRAFT -> SUBMITTED -> ASSESSED -> APPROVED | REJECTED`.
-- The person who assessed an application can't also decide on it, and applicants can't assess or decide on their own application.
+- Status changes follow a fixed path: `DRAFT -> SUBMITTED -> ASSESSED -> APPROVED | REJECTED`. A question takes a submitted application to `INFORMATION_REQUESTED`, and the reply takes it back.
+- The person who assessed an application can't also decide on it, and applicants can't question, assess or decide on their own application. Asking for information isn't assessing, so whoever asked can still decide.
 - An assessment says for each of the call's conditions whether the application meets it. The application is eligible when it meets them all, and an ineligible one can only be rejected.
 - The proposed and granted amounts can't exceed the requested amount.
 - An approval can't exceed what is left of the call's budget, even when two decision makers approve at the same time.
@@ -180,13 +183,15 @@ The choices that shape the code and the Azure setup most.
 
 **Aggregates guard their own rules.** A grant application changes only through methods named after what happens, such as `submit`, `recordAssessment` or `approve`, never through setters. Each method checks who is acting, then the status and dates, then the data, and either succeeds completely or throws. `create` runs the creation rules; `restore` rebuilds an aggregate from storage without running any, because data that was valid when it was saved must stay readable when a rule changes later. Outside the core an aggregate is only read, and only persistence may restore one.
 
+**A deadline is compared with the clock, not processed by a job.** Nothing happens at the moment a reply date passes. When an assessor records an assessment, the application compares that date with the current time, the same way a submission is checked against the call's closing date. A scheduled job that moves applications on would be one more thing that can fail at night, and the status would be wrong until it ran. The price is that `INFORMATION_REQUESTED` doesn't say by itself whether the date has passed, so the API returns the date with it.
+
 **Roles are checked in the use cases, and the build fails if one forgets.** Every use case starts by checking the caller's role, before it loads anything, so a caller without the role learns nothing about what exists. The endpoints have no role rules of their own. A use case lists every role it accepts, never "any role", so a role added later gets nothing until someone decides it should.
 
 **Failures are codes, in four families.** Every expected failure is an exception with a stable code, such as `SUBMISSION_AFTER_CLOSING_DATE`, which the frontend translates into Dutch or French. The family decides the HTTP status: not found (404), forbidden (403), business rule violated (400) and not allowed in the current status (409). The core knows nothing about HTTP: one handler in the API turns its exceptions into Belgif problems. When someone may not even know an application exists, the answer is 404 rather than 403, so ids can't be probed.
 
 **The audit trail is built from domain events, and holds no free text.** Every state change records an event, and a listener writes its audit entry in the same transaction as the change, so there's never a change without its history, nor history of a change that was rolled back. Entries hold ids, codes and amounts, never what people typed: audit rows are append-only, so personal data written there could never be erased on request, as the GDPR requires. The same trail gives each application its history, the milestones plus the moments the outbox below handed each e-mail over, without saying who took a step, so the applicant and the staff see the same history.
 
-**Notifications leave through an outbox, written in the same transaction as the change.** When an application is submitted, approved or rejected, a listener writes an outbox row next to the audit entry, in the transaction that makes the change. Only after the commit does a relay put it on a Service Bus queue, and a sweep every minute picks up whatever a crash left behind. So no e-mail goes out for a change that was rolled back, and none is lost when Service Bus can't be reached for a while. Delivery is at least once: the row's id travels as the message id and reaches Communication Services as the send's operation id, which it refuses to use twice, so a message delivered twice never e-mails the applicant twice. Spring Modulith's event publication registry does the same job, but it's another dependency and it stores every domain event whole, serialized; the outbox holds only what the message needs, and the pattern stays visible in one table, a listener and a relay. The e-mail only says that something happened and links to the portal, never the outcome or the amount, and the address is looked up in Entra when the e-mail is sent, never stored.
+**Notifications leave through an outbox, written in the same transaction as the change.** When an application is submitted, approved or rejected, or an assessor asks for information, a listener writes an outbox row next to the audit entry, in the transaction that makes the change. Only after the commit does a relay put it on a Service Bus queue, and a sweep every minute picks up whatever a crash left behind. So no e-mail goes out for a change that was rolled back, and none is lost when Service Bus can't be reached for a while. Delivery is at least once: the row's id travels as the message id and reaches Communication Services as the send's operation id, which it refuses to use twice, so a message delivered twice never e-mails the applicant twice. Spring Modulith's event publication registry does the same job, but it's another dependency and it stores every domain event whole, serialized; the outbox holds only what the message needs, and the pattern stays visible in one table, a listener and a relay. The e-mail only says that something happened and links to the portal, never the question, the outcome or the amount, and the address is looked up in Entra when the e-mail is sent, never stored.
 
 **The budget can't be overspent, even by two decision makers at once.** A funding call keeps the amount already committed, and it has a version. An approval checks the application's own rules first and only then takes the grant from what's left, and both are saved in one transaction. When two approvals read the call at the same moment, the second one finds the version changed when it saves, answers 409 `concurrentUpdate` and changes nothing. Locking the call's row would also work, but every other decision on that call would then have to wait.
 
