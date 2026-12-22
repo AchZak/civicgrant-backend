@@ -5,6 +5,7 @@ public enum HistoryStep {
     CREATED,
     SUBMITTED,
     RECEIPT_EMAILED,
+    INFORMATION_REQUESTED,
     ASSESSED,
     APPROVED,
     REJECTED,

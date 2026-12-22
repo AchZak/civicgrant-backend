@@ -46,6 +46,7 @@ class ListApplicationHistoryServiceTest {
                 entry(AuditAction.DOCUMENT_ATTACHED, 1),
                 entry(AuditAction.DOCUMENT_REMOVED, 1),
                 entry(AuditAction.APPLICATION_SUBMITTED, 2),
+                entry(AuditAction.INFORMATION_REQUESTED, 3),
                 entry(AuditAction.ASSESSMENT_RECORDED, 4)));
 
         // when
@@ -56,6 +57,7 @@ class ListApplicationHistoryServiceTest {
                 .containsExactly(
                         new HistoryEntry(HistoryStep.CREATED, day(0)),
                         new HistoryEntry(HistoryStep.SUBMITTED, day(2)),
+                        new HistoryEntry(HistoryStep.INFORMATION_REQUESTED, day(3)),
                         new HistoryEntry(HistoryStep.ASSESSED, day(4)),
                         new HistoryEntry(HistoryStep.APPROVED, day(5)));
     }

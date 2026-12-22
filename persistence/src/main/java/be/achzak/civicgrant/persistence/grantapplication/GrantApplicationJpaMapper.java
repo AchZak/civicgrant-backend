@@ -13,6 +13,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
 import be.achzak.civicgrant.core.grantapplication.domain.SupportingDocument;
@@ -46,6 +47,7 @@ final class GrantApplicationJpaMapper {
                         .toList(),
                 entity.getStatus(),
                 entity.getSubmittedAt(),
+                entity.getInformationRequest() == null ? null : toDomain(entity.getInformationRequest()),
                 entity.getAssessment() == null ? null : toDomain(entity.getAssessment()),
                 entity.getDecision() == null ? null : toDomain(entity.getDecision()),
                 entity.getCreatedAt(),
@@ -89,6 +91,12 @@ final class GrantApplicationJpaMapper {
         entity.setSubmittedAt(application.submittedAt().orElse(null));
         entity.setUpdatedAt(application.updatedAt());
         updateDocuments(entity, application);
+        if (entity.getInformationRequest() == null) {
+            application
+                    .informationRequest()
+                    .map(request -> toEntity(entity, request))
+                    .ifPresent(entity::setInformationRequest);
+        }
         if (entity.getAssessment() == null) {
             application
                     .assessment()
@@ -98,6 +106,24 @@ final class GrantApplicationJpaMapper {
         if (entity.getDecision() == null) {
             application.decision().map(decision -> toEntity(entity, decision)).ifPresent(entity::setDecision);
         }
+    }
+
+    private static InformationRequestJpaEntity toEntity(
+            GrantApplicationJpaEntity application, InformationRequest request) {
+        return new InformationRequestJpaEntity(
+                application,
+                request.requestedBy().value(),
+                request.question(),
+                request.replyBy(),
+                request.requestedAt());
+    }
+
+    private static InformationRequest toDomain(InformationRequestJpaEntity entity) {
+        return new InformationRequest(
+                new UserId(entity.getRequestedByOid()),
+                entity.getQuestion(),
+                entity.getReplyBy(),
+                entity.getRequestedAt());
     }
 
     private static DecisionJpaEntity toEntity(GrantApplicationJpaEntity application, Decision decision) {

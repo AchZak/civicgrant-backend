@@ -12,6 +12,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
 import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
@@ -32,6 +33,8 @@ final class GrantApplicationFixtures {
             new OrganisationId(UUID.fromString("a9917c01-0003-4000-8000-000000000003"));
     static final Instant CREATED_AT = Instant.parse("2026-04-13T09:00:00Z");
     static final Instant SUBMITTED_AT = Instant.parse("2026-04-20T15:30:00Z");
+    static final Instant INFORMATION_REQUESTED_AT = Instant.parse("2026-04-22T08:00:00Z");
+    static final Instant REPLY_BY = Instant.parse("2026-05-06T22:00:00Z");
     static final Instant ASSESSED_AT = Instant.parse("2026-05-04T14:00:00Z");
     static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
     private static final UserId DECISION_MAKER = new UserId("decision-maker-1");
@@ -48,11 +51,24 @@ final class GrantApplicationFixtures {
     }
 
     static GrantApplication aDraft(ProjectProposal proposal) {
-        return application(proposal, ApplicationStatus.DRAFT, null, CREATED_AT);
+        return application(proposal, ApplicationStatus.DRAFT, null, null, CREATED_AT);
     }
 
     static GrantApplication aSubmittedApplication() {
-        return application(aProposal(Language.NL), ApplicationStatus.SUBMITTED, SUBMITTED_AT, SUBMITTED_AT);
+        return application(aProposal(Language.NL), ApplicationStatus.SUBMITTED, SUBMITTED_AT, null, SUBMITTED_AT);
+    }
+
+    static GrantApplication anApplicationAwaitingInformation() {
+        return application(
+                aProposal(Language.NL),
+                ApplicationStatus.INFORMATION_REQUESTED,
+                SUBMITTED_AT,
+                new InformationRequest(
+                        new UserId("assessor-1"),
+                        "Waar zijn de statuten van de vzw?",
+                        REPLY_BY,
+                        INFORMATION_REQUESTED_AT),
+                INFORMATION_REQUESTED_AT);
     }
 
     static GrantApplication anAssessedApplication() {
@@ -101,6 +117,7 @@ final class GrantApplicationFixtures {
                 List.of(),
                 status,
                 SUBMITTED_AT,
+                null,
                 new Assessment(
                         new UserId("assessor-1"),
                         Set.of(),
@@ -115,7 +132,11 @@ final class GrantApplicationFixtures {
     }
 
     private static GrantApplication application(
-            ProjectProposal proposal, ApplicationStatus status, Instant submittedAt, Instant updatedAt) {
+            ProjectProposal proposal,
+            ApplicationStatus status,
+            Instant submittedAt,
+            InformationRequest informationRequest,
+            Instant updatedAt) {
         return GrantApplication.restore(new GrantApplicationSnapshot(
                 APPLICATION_ID,
                 new ApplicationReference("CG-2026-000042"),
@@ -126,6 +147,7 @@ final class GrantApplicationFixtures {
                 List.of(),
                 status,
                 submittedAt,
+                informationRequest,
                 null,
                 null,
                 CREATED_AT,

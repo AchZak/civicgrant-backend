@@ -233,6 +233,7 @@ class AuditTrailPersistenceAdapterTest {
                 null,
                 null,
                 null,
+                null,
                 NOW,
                 NOW,
                 0)));

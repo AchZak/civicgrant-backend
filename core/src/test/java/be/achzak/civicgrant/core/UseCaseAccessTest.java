@@ -50,6 +50,7 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.GetDocumen
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RecordAssessmentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentCommand;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryApplicationReferenceSequence;
@@ -68,6 +69,7 @@ import be.achzak.civicgrant.core.grantapplication.application.service.GetDocumen
 import be.achzak.civicgrant.core.grantapplication.application.service.RecordAssessmentService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RejectApplicationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RemoveDocumentService;
+import be.achzak.civicgrant.core.grantapplication.application.service.RequestInformationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.SearchApplicationsService;
 import be.achzak.civicgrant.core.grantapplication.application.service.SubmitApplicationService;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
@@ -223,6 +225,15 @@ class UseCaseAccessTest {
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
                     actor -> new DownloadDocumentService(applications(), new InMemoryDocumentStorage())
                             .download(new DownloadDocumentQuery(APPLICATION, DOCUMENT, actor))),
+            useCase(
+                    "request information",
+                    EnumSet.of(ASSESSOR),
+                    actor -> new RequestInformationService(applications(), events(), CLOCK)
+                            .request(new RequestInformationCommand(
+                                    APPLICATION,
+                                    "Waar zijn de statuten van de vzw?",
+                                    NOW.plus(Duration.ofDays(14)),
+                                    actor))),
             useCase(
                     "record an assessment",
                     EnumSet.of(ASSESSOR),

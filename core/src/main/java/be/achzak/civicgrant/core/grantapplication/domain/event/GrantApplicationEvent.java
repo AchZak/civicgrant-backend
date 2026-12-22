@@ -9,6 +9,7 @@ public sealed interface GrantApplicationEvent extends DomainEvent
                 DocumentAttached,
                 DocumentRemoved,
                 ApplicationSubmitted,
+                InformationRequested,
                 AssessmentRecorded,
                 ApplicationApproved,
                 ApplicationRejected {

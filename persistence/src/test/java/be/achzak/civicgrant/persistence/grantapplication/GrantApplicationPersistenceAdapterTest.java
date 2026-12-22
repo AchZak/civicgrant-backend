@@ -18,6 +18,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
@@ -97,6 +98,11 @@ class GrantApplicationPersistenceAdapterTest {
             new Recommendation.Reject(),
             "Geen vzw.",
             ASSESSED_AT);
+    private static final InformationRequest REQUEST = new InformationRequest(
+            new UserId("assessor-1"),
+            "Où sont les statuts de l'asbl ?",
+            Instant.parse("2026-05-01T22:00:00Z"),
+            Instant.parse("2026-04-17T08:00:00Z"));
     private static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
     private static final Decision APPROVAL = new Decision.Approval(
             euros("7000.00"), new UserId("decision-maker-1"), "Het project versterkt de buurt.", DECIDED_AT);
@@ -276,6 +282,29 @@ class GrantApplicationPersistenceAdapterTest {
                         .query(Long.class)
                         .single())
                 .isEqualTo(1L);
+    }
+
+    @Nested
+    @DisplayName("Storing a request for information")
+    class StoringARequestForInformation {
+
+        @Test
+        @DisplayName("adds the request to a stored application and loads it back with every column")
+        void addsTheRequestToAStoredApplicationAndLoadsItBack() {
+            // given
+            applications.save(submitted());
+            entityManager.clear();
+
+            // when
+            applications.save(awaitingInformation());
+
+            // then
+            entityManager.clear();
+            assertThat(applications.findById(APPLICATION_ID))
+                    .get()
+                    .extracting(GrantApplication::status, GrantApplication::informationRequest)
+                    .containsExactly(ApplicationStatus.INFORMATION_REQUESTED, Optional.of(REQUEST));
+        }
     }
 
     @Nested
@@ -464,6 +493,25 @@ class GrantApplicationPersistenceAdapterTest {
         return application(PROPOSAL, ApplicationStatus.SUBMITTED, LATER, LATER, 0, List.of(BUDGET), null);
     }
 
+    private static GrantApplication awaitingInformation() {
+        return GrantApplication.restore(new GrantApplicationSnapshot(
+                APPLICATION_ID,
+                new ApplicationReference("CG-2026-000001"),
+                FUNDING_CALL_ID,
+                ORGANISATION_ID,
+                new UserId("applicant-1"),
+                PROPOSAL,
+                List.of(BUDGET),
+                ApplicationStatus.INFORMATION_REQUESTED,
+                LATER,
+                REQUEST,
+                null,
+                null,
+                CREATED_AT,
+                REQUEST.requestedAt(),
+                0));
+    }
+
     private static GrantApplication assessed(Assessment assessment, long version) {
         return application(
                 PROPOSAL, ApplicationStatus.ASSESSED, LATER, ASSESSED_AT, version, List.of(BUDGET), assessment);
@@ -484,6 +532,7 @@ class GrantApplicationPersistenceAdapterTest {
                 List.of(BUDGET),
                 status,
                 LATER,
+                null,
                 APPROVAL_RECOMMENDED,
                 decision,
                 CREATED_AT,
@@ -514,6 +563,7 @@ class GrantApplicationPersistenceAdapterTest {
                 documents,
                 status,
                 submittedAt,
+                null,
                 assessment,
                 null,
                 CREATED_AT,

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -40,6 +40,8 @@ tags:
     description: The submission of a draft application
   - name: SupportingDocuments
     description: PDF documents attached to a draft application
+  - name: InformationRequests
+    description: The question an assessor asks when something is missing from a submitted application
   - name: Assessments
     description: The assessment of a submitted application by an assessor
   - name: Decisions
@@ -579,6 +581,72 @@ paths:
         default:
           $ref: '#/components/responses/DefaultProblem'
 
+  /applications/{applicationId}/informationRequest:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [InformationRequests]
+      operationId: requestInformation
+      summary: Ask the applicant for missing information
+      description: |
+        Role: ASSESSOR, who may not be the application's applicant. The application
+        waits for the applicant's reply until `replyBy`; from then on it can be
+        assessed without one. An application gets one request at most.
+
+        Problems: 400 `questionRequired`, `questionTooLong`, `replyDateTooSoon`,
+        `replyDateTooLate`; 403 `conflictOfInterest`; 409 `applicationNotSubmitted`,
+        `informationAlreadyRequested`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestInformationRequest'
+      responses:
+        '201':
+          description: The request for information
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+    get:
+      tags: [InformationRequests]
+      operationId: getInformationRequest
+      summary: Get the request for information about an application
+      description: |
+        Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
+        404 when nothing was asked.
+      responses:
+        '200':
+          description: The request for information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+
   /applications/{applicationId}/assessment:
     parameters:
       - $ref: '#/components/parameters/ApplicationId'
@@ -587,14 +655,16 @@ paths:
       operationId: recordAssessment
       summary: Assess a submitted application
       description: |
-        Role: ASSESSOR, who may not be the application's applicant.
+        Role: ASSESSOR, who may not be the application's applicant. While the applicant
+        can still reply to a request for information, the assessment has to wait.
 
         Problems: 400 `conditionChecksIncomplete` when the checks don't cover every
         condition of the call once, `assessmentCommentRequired`, `assessmentCommentTooLong`,
         `approvalRecommendationRequiresEligibility`, `proposedAmountNotPositive`,
         `proposedAmountExceedsRequested`, and `urn:problem-type:belgif:badRequest`
         when `proposedAmount` is missing for APPROVE or present for REJECT;
-        403 `conflictOfInterest`; 409 `applicationNotSubmitted`.
+        403 `conflictOfInterest`; 409 `applicationNotSubmitted`,
+        `informationStillAwaited`.
       requestBody:
         required: true
         content:
@@ -726,8 +796,8 @@ paths:
       summary: List the steps of an application
       description: |
         Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
-        Its milestones (created, submitted, assessed, approved or rejected) and the e-mails
-        sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
+        Its milestones (created, submitted, information requested, assessed, approved or
+        rejected) and the e-mails sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
         it over for delivery, not when it reached the inbox, so it shows a few seconds
         after its step. Edits and documents aren't listed, and no step says who took it.
       responses:
@@ -1165,9 +1235,11 @@ components:
           $ref: '#/components/schemas/ProjectProposal'
 
     ApplicationStatus:
-      description: Where an application is in its lifecycle
+      description: |
+        Where an application is in its lifecycle. INFORMATION_REQUESTED means an assessor
+        asked for something that's missing and the applicant hasn't replied.
       type: string
-      enum: [DRAFT, SUBMITTED, ASSESSED, APPROVED, REJECTED]
+      enum: [DRAFT, SUBMITTED, INFORMATION_REQUESTED, ASSESSED, APPROVED, REJECTED]
 
     SupportingDocument:
       description: A PDF document attached to an application
@@ -1228,6 +1300,8 @@ components:
           description: Absent while the application is a draft
           type: string
           format: date-time
+        informationRequest:
+          $ref: '#/components/schemas/InformationRequest'
         createdAt:
           type: string
           format: date-time
@@ -1310,6 +1384,39 @@ components:
       required: [submittedAt]
       properties:
         submittedAt:
+          type: string
+          format: date-time
+
+    RequestInformationRequest:
+      description: What to ask the applicant
+      type: object
+      required: [question, replyBy]
+      properties:
+        question:
+          description: At most 4000 characters
+          type: string
+          maxLength: 4000
+          example: Waar zijn de statuten van de vzw?
+        replyBy:
+          description: |
+            Until when the applicant can count on being waited for, excluded: the end of a
+            day in Belgium, 7 to 30 days from today
+          type: string
+          format: date-time
+
+    InformationRequest:
+      description: The question an assessor asked about an application. An application without one leaves it out.
+      type: object
+      required: [question, replyBy, requestedAt]
+      properties:
+        question:
+          type: string
+          example: Waar zijn de statuten van de vzw?
+        replyBy:
+          description: From this moment on the application can be assessed without a reply
+          type: string
+          format: date-time
+        requestedAt:
           type: string
           format: date-time
 
@@ -1429,7 +1536,7 @@ components:
         A step in an application's history. RECEIPT_EMAILED and DECISION_EMAILED are the
         e-mails to the applicant; the one about a decision never gives the outcome.
       type: string
-      enum: [CREATED, SUBMITTED, RECEIPT_EMAILED, ASSESSED, APPROVED, REJECTED, DECISION_EMAILED]
+      enum: [CREATED, SUBMITTED, RECEIPT_EMAILED, INFORMATION_REQUESTED, ASSESSED, APPROVED, REJECTED, DECISION_EMAILED]
 
     HistoryEntry:
       description: One step in an application's history

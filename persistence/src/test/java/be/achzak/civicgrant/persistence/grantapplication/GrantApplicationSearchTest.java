@@ -246,6 +246,7 @@ class GrantApplicationSearchTest {
                 status == ApplicationStatus.DRAFT ? null : updatedAt,
                 null,
                 null,
+                null,
                 MONDAY,
                 updatedAt,
                 0)));

@@ -24,6 +24,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationSubmit
 import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorded;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.EnterpriseNumber;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import be.achzak.civicgrant.core.organisation.domain.event.OrganisationRegistered;
@@ -145,6 +146,18 @@ class AuditEntryTest {
         // then
         assertThat(entry.action()).isEqualTo(AuditAction.APPLICATION_SUBMITTED);
         assertThat(entry.details()).isEqualTo(Map.of("requestedAmount", "8000.00"));
+    }
+
+    @Test
+    @DisplayName("records a request for information with its reply date, not the question")
+    void recordsARequestForInformation() {
+        // when
+        AuditEntry entry = AuditEntry.from(new InformationRequested(
+                APPLICATION, Instant.parse("2026-04-29T22:00:00Z"), anAssessor().id(), NOW));
+
+        // then
+        assertThat(entry.action()).isEqualTo(AuditAction.INFORMATION_REQUESTED);
+        assertThat(entry.details()).isEqualTo(Map.of("replyBy", "2026-04-29T22:00:00Z"));
     }
 
     @Test

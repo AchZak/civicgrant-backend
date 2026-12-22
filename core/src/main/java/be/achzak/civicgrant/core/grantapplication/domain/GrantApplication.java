@@ -9,6 +9,8 @@ import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplication
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_NOT_FOUND;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_CLOSED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INELIGIBLE_APPLICATION_CANNOT_BE_APPROVED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_ALREADY_REQUESTED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_STILL_AWAITED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.NOT_THE_APPLICANT;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.REQUESTED_AMOUNT_EXCEEDS_CAP;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SEPARATION_OF_DUTIES;
@@ -36,6 +38,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.Organisation;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
@@ -57,6 +60,7 @@ public final class GrantApplication {
     private final List<SupportingDocument> documents;
     private ApplicationStatus status;
     private @Nullable Instant submittedAt;
+    private @Nullable InformationRequest informationRequest;
     private @Nullable Assessment assessment;
     private @Nullable Decision decision;
     private final Instant createdAt;
@@ -74,6 +78,7 @@ public final class GrantApplication {
         this.documents = new ArrayList<>(snapshot.documents());
         this.status = snapshot.status();
         this.submittedAt = snapshot.submittedAt();
+        this.informationRequest = snapshot.informationRequest();
         this.assessment = snapshot.assessment();
         this.decision = snapshot.decision();
         this.createdAt = snapshot.createdAt();
@@ -101,6 +106,7 @@ public final class GrantApplication {
                 proposal,
                 List.of(),
                 ApplicationStatus.DRAFT,
+                null,
                 null,
                 null,
                 null,
@@ -207,6 +213,21 @@ public final class GrantApplication {
         events.add(new ApplicationSubmitted(id, proposal.requestedAmount(), actor.id(), now));
     }
 
+    public void requestInformation(String question, Instant replyBy, Actor assessor, Instant now) {
+        ensureVisibleTo(assessor);
+        ensureNotTheApplicant(assessor);
+        if (informationRequest != null) {
+            throw new ConflictException(
+                    INFORMATION_ALREADY_REQUESTED,
+                    "Information about application " + reference.value() + " has already been requested");
+        }
+        ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
+        informationRequest = InformationRequest.ask(assessor.id(), question, replyBy, now);
+        status = ApplicationStatus.INFORMATION_REQUESTED;
+        updatedAt = now;
+        events.add(new InformationRequested(id, replyBy, assessor.id(), now));
+    }
+
     public void recordAssessment(
             FundingCall fundingCall,
             Set<ConditionCheck> conditionChecks,
@@ -216,7 +237,7 @@ public final class GrantApplication {
             Instant now) {
         ensureVisibleTo(assessor);
         ensureNotTheApplicant(assessor);
-        ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
+        ensureAssessableAt(now);
         ensureSameCall(fundingCall);
         Assessment recorded = Assessment.record(
                 assessor.id(),
@@ -305,6 +326,20 @@ public final class GrantApplication {
         }
     }
 
+    private void ensureAssessableAt(Instant now) {
+        if (status != ApplicationStatus.INFORMATION_REQUESTED) {
+            ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
+            return;
+        }
+        InformationRequest request =
+                Objects.requireNonNull(informationRequest, "an application waiting for information has its request");
+        if (!request.isOverdueAt(now)) {
+            throw new ConflictException(
+                    INFORMATION_STILL_AWAITED,
+                    "The applicant of application " + reference.value() + " can reply until " + request.replyBy());
+        }
+    }
+
     private void ensureSameCall(FundingCall fundingCall) {
         if (!fundingCallId.equals(fundingCall.id())) {
             throw new IllegalArgumentException(
@@ -371,6 +406,10 @@ public final class GrantApplication {
 
     public Optional<Instant> submittedAt() {
         return Optional.ofNullable(submittedAt);
+    }
+
+    public Optional<InformationRequest> informationRequest() {
+        return Optional.ofNullable(informationRequest);
     }
 
     public Optional<Assessment> assessment() {

@@ -77,6 +77,7 @@ final class GrantApplicationApiMapper {
                 application.createdAt().atOffset(UTC),
                 application.updatedAt().atOffset(UTC));
         application.submittedAt().ifPresent(submittedAt -> dto.setSubmittedAt(submittedAt.atOffset(UTC)));
+        application.informationRequest().map(InformationRequestApiMapper::toDto).ifPresent(dto::setInformationRequest);
         return dto;
     }
 

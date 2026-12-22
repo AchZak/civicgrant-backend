@@ -25,6 +25,8 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectAppl
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentUseCase;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationCommand;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.DocumentStorage;
@@ -35,6 +37,8 @@ import be.achzak.civicgrant.core.grantapplication.domain.RejectionGround;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import com.azure.storage.blob.models.BlobErrorCode;
 import com.azure.storage.blob.models.BlobStorageException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -61,6 +65,9 @@ class GrantApplicationWiringTest {
 
     @Autowired
     private SubmitApplicationUseCase submitApplication;
+
+    @Autowired
+    private RequestInformationUseCase requestInformation;
 
     @Autowired
     private RecordAssessmentUseCase recordAssessment;
@@ -213,6 +220,39 @@ class GrantApplicationWiringTest {
                     .isEqualTo("SUBMITTED");
             assertThat(auditedEventTypesOf(id))
                     .containsExactlyInAnyOrder("APPLICATION_CREATED", "DOCUMENT_ATTACHED", "APPLICATION_SUBMITTED");
+        }
+    }
+
+    @Nested
+    @DisplayName("Requesting information")
+    class RequestingInformation {
+
+        @Test
+        @DisplayName("stores a request for information and writes its audit entry")
+        void storesARequestForInformationAndWritesItsAuditEntry() {
+            // given
+            Actor applicant = new Actor(new UserId("applicant-1"), Set.of(Role.APPLICANT));
+            Actor assessor = new Actor(new UserId("assessor-1"), Set.of(Role.ASSESSOR));
+            ApplicationId id = fixtures.aSubmittedApplication("NBH-REQUEST", "0433001169", applicant);
+
+            // when
+            requestInformation.request(new RequestInformationCommand(
+                    id, "Waar zijn de statuten van de vzw?", Instant.now().plus(Duration.ofDays(14)), assessor));
+
+            // then
+            assertThat(jdbc.sql("""
+                            SELECT a.status || ' ' || r.requested_by_oid || ' ' || r.question
+                            FROM civicgrant.grant_application a
+                            JOIN civicgrant.information_request r ON r.grant_application_id = a.id
+                            WHERE a.id = :id
+                            """).param("id", id.value()).query(String.class).single())
+                    .isEqualTo("INFORMATION_REQUESTED assessor-1 Waar zijn de statuten van de vzw?");
+            assertThat(auditedEventTypesOf(id))
+                    .containsExactlyInAnyOrder(
+                            "APPLICATION_CREATED",
+                            "DOCUMENT_ATTACHED",
+                            "APPLICATION_SUBMITTED",
+                            "INFORMATION_REQUESTED");
         }
     }
 

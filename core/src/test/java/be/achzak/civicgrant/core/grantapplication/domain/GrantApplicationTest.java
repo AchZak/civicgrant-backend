@@ -142,6 +142,15 @@ class GrantApplicationTest {
 
         private GrantApplicationSnapshot snapshot(
                 ApplicationStatus status, Instant submittedAt, Assessment assessment, Decision decision) {
+            return snapshot(status, submittedAt, null, assessment, decision);
+        }
+
+        private GrantApplicationSnapshot snapshot(
+                ApplicationStatus status,
+                Instant submittedAt,
+                InformationRequest informationRequest,
+                Assessment assessment,
+                Decision decision) {
             return new GrantApplicationSnapshot(
                     ApplicationId.generate(),
                     REFERENCE,
@@ -152,6 +161,7 @@ class GrantApplicationTest {
                     List.of(),
                     status,
                     submittedAt,
+                    informationRequest,
                     assessment,
                     decision,
                     NOW,
@@ -187,6 +197,30 @@ class GrantApplicationTest {
         void refusesStoredSubmittedApplicationWithoutSubmissionTime() {
             // when
             Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.SUBMITTED, null, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a stored application waiting for information without its request")
+        void refusesStoredApplicationWaitingForInformationWithoutItsRequest() {
+            // when
+            Throwable thrown =
+                    catchThrowable(() -> snapshot(ApplicationStatus.INFORMATION_REQUESTED, NOW, null, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a stored submitted application with a request nobody answered")
+        void refusesStoredSubmittedApplicationWithAnUnansweredRequest() {
+            // given
+            InformationRequest request = new InformationRequest(anAssessor().id(), "Waar zijn de statuten?", NOW, NOW);
+
+            // when
+            Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.SUBMITTED, NOW, request, null, null));
 
             // then
             assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
