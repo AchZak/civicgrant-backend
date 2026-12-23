@@ -5,7 +5,7 @@
 
 A grant application portal for a (fictional) Belgian public administration. Non-profit organisations apply for funding through a call for projects, a civil servant assesses each application, and a separate decision maker approves or rejects it with a written motivation.
 
-I built this to get hands-on with Azure on a project that looks like the applications I work on day to day: a real workflow, real rules, two languages, and more than one kind of user.
+I built this to get hands-on with Azure on a project that looks like the applications I work on day to day: a real workflow, real rules, three languages, and more than one kind of user.
 
 This repository holds the backend and its Azure infrastructure. The Angular frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend).
 
@@ -134,7 +134,7 @@ If you only have a few minutes, these files show how the pieces fit:
 | Blob Storage | Uploaded PDFs, in a private container |
 | Service Bus | The queue between the API and the notifier, Basic tier |
 | Communication Services | Sending the applicant's e-mails, from an Azure-managed domain |
-| Entra ID | Staff authentication and app roles |
+| Entra ID | Sign-in for applicants and staff, and app roles |
 | Managed Identity | Passwordless access to PostgreSQL, Blob Storage, Service Bus and Communication Services |
 | Application Insights | Logs, metrics and request tracing |
 | Azure Policy | Refusing any resource that breaks the project's security and region rules |
@@ -189,7 +189,7 @@ The choices that shape the code and the Azure setup most.
 
 **Roles are checked in the use cases, and the build fails if one forgets.** Every use case starts by checking the caller's role, before it loads anything, so a caller without the role learns nothing about what exists. The endpoints have no role rules of their own. A use case lists every role it accepts, never "any role", so a role added later gets nothing until someone decides it should.
 
-**Failures are codes, in four families.** Every expected failure is an exception with a stable code, such as `SUBMISSION_AFTER_CLOSING_DATE`, which the frontend translates into Dutch or French. The family decides the HTTP status: not found (404), forbidden (403), business rule violated (400) and not allowed in the current status (409). The core knows nothing about HTTP: one handler in the API turns its exceptions into Belgif problems. When someone may not even know an application exists, the answer is 404 rather than 403, so ids can't be probed.
+**Failures are codes, in four families.** Every expected failure is an exception with a stable code, such as `SUBMISSION_AFTER_CLOSING_DATE`, which the frontend translates into Dutch, French or English. The family decides the HTTP status: not found (404), forbidden (403), business rule violated (400) and not allowed in the current status (409). The core knows nothing about HTTP: one handler in the API turns its exceptions into Belgif problems. When someone may not even know an application exists, the answer is 404 rather than 403, so ids can't be probed.
 
 **The audit trail is built from domain events, and holds no free text.** Every state change records an event, and a listener writes its audit entry in the same transaction as the change, so there's never a change without its history, nor history of a change that was rolled back. Entries hold ids, codes and amounts, never what people typed: audit rows are append-only, so personal data written there could never be erased on request, as the GDPR requires. The same trail gives each application its history, the milestones plus the moments the outbox below handed each e-mail over, without saying who took a step, so the applicant and the staff see the same history.
 
