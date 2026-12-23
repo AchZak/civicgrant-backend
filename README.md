@@ -222,7 +222,7 @@ Requirements: JDK 25 and Docker.
 ./mvnw -pl app spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps their data between runs and loads demo data from `db/seed`. Tests don't use it: they run against a throwaway PostgreSQL and Azurite started by Testcontainers.
+The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps their data between runs and loads demo data from `db/seed`: five funding calls and eighteen applications, from newly submitted to decided. When that script changes, the next start empties the local database and loads it again. Tests don't use it: they run against a throwaway PostgreSQL and Azurite started by Testcontainers.
 
 ## Status
 
