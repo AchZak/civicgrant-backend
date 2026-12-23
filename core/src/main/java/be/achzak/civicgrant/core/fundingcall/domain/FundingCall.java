@@ -123,6 +123,10 @@ public final class FundingCall {
         return budget.remaining();
     }
 
+    public boolean isBudgetExhausted() {
+        return !budget.remaining().isPositive();
+    }
+
     public Money capPerApplication() {
         return budget.capPerApplication();
     }

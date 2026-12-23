@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -306,9 +306,9 @@ paths:
 
         Problems: 400 `urn:problem-type:belgif:badRequest` with a
         `referencedResourceNotFound` issue when the funding call or the organisation
-        doesn't exist, `fundingCallClosed`, `legalFormNotEligible`,
-        `requestedAmountExceedsCap`, and the proposal problems listed on
-        `ProjectProposal`.
+        doesn't exist, `fundingCallClosed`, `fundingCallBudgetExhausted`,
+        `legalFormNotEligible`, `requestedAmountExceedsCap`, and the proposal
+        problems listed on `ProjectProposal`.
       requestBody:
         required: true
         content:
@@ -368,9 +368,9 @@ paths:
       description: |
         Role: APPLICANT, the application's own applicant.
 
-        Problems: 400 `fundingCallClosed`, `requestedAmountExceedsCap`, and the
-        proposal problems listed on `ProjectProposal`; 403 `notTheApplicant`;
-        409 `applicationNotDraft`.
+        Problems: 400 `fundingCallClosed`, `fundingCallBudgetExhausted`,
+        `requestedAmountExceedsCap`, and the proposal problems listed on
+        `ProjectProposal`; 403 `notTheApplicant`; 409 `applicationNotDraft`.
       requestBody:
         required: true
         content:
@@ -410,7 +410,8 @@ paths:
         for missing information can still add documents.
 
         Problems: 400 `submissionBeforeOpeningDate`, `submissionAfterClosingDate`,
-        `supportingDocumentRequired`, `requestedAmountExceedsCap`;
+        `fundingCallBudgetExhausted`, `supportingDocumentRequired`,
+        `requestedAmountExceedsCap`;
         403 `notTheApplicant`; 409 `applicationNotDraft`.
       responses:
         '201':
@@ -468,7 +469,8 @@ paths:
         most 10 MiB per request.
 
         Problems: 400 `documentNotPdf`, `documentEmpty`, `documentTooLarge`,
-        `documentNameInvalid`, `fundingCallClosed`; 403 `notTheApplicant`;
+        `documentNameInvalid`, `fundingCallClosed`,
+        `fundingCallBudgetExhausted`; 403 `notTheApplicant`;
         409 `applicationNotDraft`; 413 `urn:problem-type:belgif:payloadTooLarge`
         when the request exceeds the upload limit.
       requestBody:
@@ -1082,6 +1084,7 @@ components:
       description: |
         A time-boxed call for projects with a fixed budget. The committed budget is the
         sum of the amounts granted so far; the remaining budget is the total minus it.
+        Once nothing remains the call takes no more applications, even while it's OPEN.
       type: object
       required: [id, reference, title, purpose, conditions, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
       properties:

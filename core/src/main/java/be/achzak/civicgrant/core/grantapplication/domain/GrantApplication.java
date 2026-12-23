@@ -8,6 +8,7 @@ import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplication
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.CONFLICT_OF_INTEREST;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_ALREADY_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_NOT_FOUND;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_BUDGET_EXHAUSTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_CLOSED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INELIGIBLE_APPLICATION_CANNOT_BE_APPROVED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_ALREADY_REQUESTED;
@@ -208,6 +209,7 @@ public final class GrantApplication {
                     SUBMISSION_AFTER_CLOSING_DATE,
                     "Funding call " + fundingCall.reference().value() + " closed at " + period.closesAt());
         }
+        ensureBudgetLeft(fundingCall);
         if (documents.isEmpty()) {
             throw new BusinessRuleViolationException(
                     SUPPORTING_DOCUMENT_REQUIRED,
@@ -372,6 +374,16 @@ public final class GrantApplication {
                     FUNDING_CALL_CLOSED,
                     "Funding call " + fundingCall.reference().value() + " closed at "
                             + fundingCall.submissionPeriod().closesAt());
+        }
+        ensureBudgetLeft(fundingCall);
+    }
+
+    private static void ensureBudgetLeft(FundingCall fundingCall) {
+        if (fundingCall.isBudgetExhausted()) {
+            throw new BusinessRuleViolationException(
+                    FUNDING_CALL_BUDGET_EXHAUSTED,
+                    "Nothing is left of the budget of funding call "
+                            + fundingCall.reference().value());
         }
     }
 

@@ -100,6 +100,26 @@ class GrantApplicationCreationTest {
     }
 
     @Test
+    @DisplayName("rejects a new draft once nothing is left of the call's budget")
+    void rejectsNewDraftOnceNothingIsLeftOfTheBudget() {
+        // given
+        FundingCall spent = aFundingCall().withCommitted(euros("50000.00")).build();
+
+        // when
+        Throwable thrown = catchThrowable(() -> GrantApplication.create(
+                REFERENCE,
+                spent,
+                anOrganisation().build(),
+                aProjectProposal().build(),
+                EligibilityPolicy.nonProfits(),
+                anApplicant(),
+                NOW));
+
+        // then
+        assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("FUNDING_CALL_BUDGET_EXHAUSTED");
+    }
+
+    @Test
     @DisplayName("rejects an organisation whose legal form isn't eligible")
     void rejectsOrganisationWhoseLegalFormIsNotEligible() {
         // given
