@@ -140,12 +140,16 @@ final class GrantApplicationApiMapper {
                 summary.reference().value(),
                 summary.fundingCallId().value(),
                 summary.organisationId().value(),
+                summary.organisationName(),
                 toDto(summary.status()),
                 summary.projectTitle(),
                 summary.requestedAmount().amount(),
                 summary.updatedAt().atOffset(UTC));
         if (summary.submittedAt() != null) {
             dto.setSubmittedAt(summary.submittedAt().atOffset(UTC));
+        }
+        if (summary.replyBy() != null) {
+            dto.setReplyBy(summary.replyBy().atOffset(UTC));
         }
         return dto;
     }

@@ -1402,7 +1402,7 @@ components:
     ApplicationSummary:
       description: The main facts of an application, for lists
       type: object
-      required: [id, reference, fundingCallId, organisationId, status, projectTitle, requestedAmount, updatedAt]
+      required: [id, reference, fundingCallId, organisationId, organisationName, status, projectTitle, requestedAmount, updatedAt]
       properties:
         id:
           type: string
@@ -1416,6 +1416,9 @@ components:
         organisationId:
           type: string
           format: uuid
+        organisationName:
+          type: string
+          example: Buurtwerk vzw
         status:
           $ref: '#/components/schemas/ApplicationStatus'
         projectTitle:
@@ -1425,6 +1428,12 @@ components:
           $ref: '#/components/schemas/Amount'
         submittedAt:
           description: Absent while the application is a draft
+          type: string
+          format: date-time
+        replyBy:
+          description: |
+            Present while the application is INFORMATION_REQUESTED: from this moment on it
+            can be assessed without a reply
           type: string
           format: date-time
         updatedAt:

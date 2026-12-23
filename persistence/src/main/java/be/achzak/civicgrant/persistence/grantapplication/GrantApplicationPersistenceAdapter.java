@@ -17,6 +17,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Nulls;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -78,16 +80,27 @@ class GrantApplicationPersistenceAdapter implements GrantApplicationRepository {
         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
         CriteriaQuery<GrantApplicationSummaryRow> query = builder.createQuery(GrantApplicationSummaryRow.class);
         Root<GrantApplicationJpaEntity> application = query.from(GrantApplicationJpaEntity.class);
+        Join<GrantApplicationJpaEntity, ApplyingOrganisationJpaEntity> organisation =
+                application.join(ApplyingOrganisationJpaEntity.class);
+        organisation.on(builder.equal(
+                organisation.get(ApplyingOrganisationJpaEntity_.id),
+                application.get(GrantApplicationJpaEntity_.organisationId)));
+        Join<GrantApplicationJpaEntity, InformationRequestJpaEntity> awaitedReply =
+                application.join(GrantApplicationJpaEntity_.informationRequest, JoinType.LEFT);
+        awaitedReply.on(builder.equal(
+                application.get(GrantApplicationJpaEntity_.status), ApplicationStatus.INFORMATION_REQUESTED));
         query.select(builder.construct(
                         GrantApplicationSummaryRow.class,
                         application.get(GrantApplicationJpaEntity_.id),
                         application.get(GrantApplicationJpaEntity_.reference),
                         application.get(GrantApplicationJpaEntity_.fundingCallId),
                         application.get(GrantApplicationJpaEntity_.organisationId),
+                        organisation.get(ApplyingOrganisationJpaEntity_.name),
                         application.get(GrantApplicationJpaEntity_.status),
                         application.get(GrantApplicationJpaEntity_.projectTitle),
                         application.get(GrantApplicationJpaEntity_.requestedAmount),
                         application.get(GrantApplicationJpaEntity_.submittedAt),
+                        awaitedReply.get(InformationRequestJpaEntity_.replyBy),
                         application.get(GrantApplicationJpaEntity_.updatedAt)))
                 .where(predicates(criteria, builder, application))
                 .orderBy(

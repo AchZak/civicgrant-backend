@@ -62,10 +62,12 @@ final class GrantApplicationJpaMapper {
                 new ApplicationReference(row.reference()),
                 new FundingCallId(row.fundingCallId()),
                 new OrganisationId(row.organisationId()),
+                row.organisationName(),
                 row.status(),
                 row.projectTitle(),
                 new Money(row.requestedAmount()),
                 row.submittedAt(),
+                row.replyBy(),
                 row.updatedAt());
     }
 

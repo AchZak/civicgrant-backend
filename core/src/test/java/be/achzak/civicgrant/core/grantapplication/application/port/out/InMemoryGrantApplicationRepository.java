@@ -47,10 +47,12 @@ public final class InMemoryGrantApplicationRepository implements GrantApplicatio
                 application.reference(),
                 application.fundingCallId(),
                 application.organisationId(),
+                "Buurtwerk vzw",
                 application.status(),
                 application.proposal().title(),
                 application.proposal().requestedAmount(),
                 application.submittedAt().orElse(null),
+                null,
                 application.updatedAt());
     }
 }

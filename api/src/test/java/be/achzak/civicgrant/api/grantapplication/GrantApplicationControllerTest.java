@@ -3,6 +3,7 @@ package be.achzak.civicgrant.api.grantapplication;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.APPLICATION_ID;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.FUNDING_CALL_ID;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.ORGANISATION_ID;
+import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.REPLY_BY;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.SUBMITTED_AT;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.aDraft;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.aProposal;
@@ -326,6 +327,17 @@ class GrantApplicationControllerTest {
                     .extractingPath("$.items[0].id")
                     .asString()
                     .isEqualTo(APPLICATION_ID.value().toString());
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].organisationName")
+                    .asString()
+                    .isEqualTo("Buurtwerk vzw");
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].replyBy")
+                    .asString()
+                    .satisfies(at ->
+                            assertThat(OffsetDateTime.parse(at).toInstant()).isEqualTo(REPLY_BY));
             assertThat(result).bodyJson().extractingPath("$.total").asNumber().isEqualTo(5);
             assertThat(result)
                     .bodyJson()

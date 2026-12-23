@@ -115,10 +115,12 @@ final class GrantApplicationFixtures {
                 new ApplicationReference("CG-2026-000042"),
                 FUNDING_CALL_ID,
                 ORGANISATION_ID,
-                ApplicationStatus.SUBMITTED,
+                "Buurtwerk vzw",
+                ApplicationStatus.INFORMATION_REQUESTED,
                 "Samen tuinieren in de wijk",
                 euros("8000.00"),
                 SUBMITTED_AT,
+                REPLY_BY,
                 SUBMITTED_AT);
     }
 

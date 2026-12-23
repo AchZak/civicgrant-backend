@@ -17,6 +17,8 @@ import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationVisibility;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationReply;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.organisation.application.port.out.OrganisationRepository;
@@ -56,6 +58,7 @@ class GrantApplicationSearchTest {
     private static final Instant MONDAY = Instant.parse("2026-04-13T09:00:00Z");
     private static final Instant TUESDAY = Instant.parse("2026-04-14T09:00:00Z");
     private static final Instant WEDNESDAY = Instant.parse("2026-04-15T09:00:00Z");
+    private static final Instant REPLY_BY = Instant.parse("2026-04-28T22:00:00Z");
     private static final ProjectProposal PROPOSAL = new ProjectProposal(
             "Samen tuinieren in de wijk",
             "Een gedeelde moestuin voor de buurt.",
@@ -159,7 +162,7 @@ class GrantApplicationSearchTest {
     @DisplayName("maps every field of a summary")
     void mapsEveryFieldOfASummary() {
         // given
-        ApplicationId submitted = store(ME, ApplicationStatus.SUBMITTED, TUESDAY);
+        ApplicationId waiting = storeWithQuestion(ApplicationStatus.INFORMATION_REQUESTED, null);
 
         // when
         ApplicationPage page = applications.search(
@@ -168,15 +171,31 @@ class GrantApplicationSearchTest {
         // then
         assertThat(page.items())
                 .containsExactly(new ApplicationSummary(
-                        submitted,
+                        waiting,
                         new ApplicationReference("CG-2026-000001"),
                         NEIGHBOURHOOD_CALL,
                         ORGANISATION_ID,
-                        ApplicationStatus.SUBMITTED,
+                        "Buurtwerk vzw",
+                        ApplicationStatus.INFORMATION_REQUESTED,
                         "Samen tuinieren in de wijk",
                         euros("8000.00"),
-                        TUESDAY,
+                        MONDAY,
+                        REPLY_BY,
                         TUESDAY));
+    }
+
+    @Test
+    @DisplayName("leaves out the reply date once the applicant isn't waited for any more")
+    void leavesOutTheReplyDateOnceTheApplicantIsNotWaitedForAnyMore() {
+        // given
+        storeWithQuestion(ApplicationStatus.SUBMITTED, new InformationReply("In bijlage.", WEDNESDAY));
+
+        // when
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), LAST_CHANGED_FIRST, 1, 20);
+
+        // then
+        assertThat(page.items()).extracting(ApplicationSummary::replyBy).containsOnlyNulls();
     }
 
     @Test
@@ -265,6 +284,24 @@ class GrantApplicationSearchTest {
 
     private ApplicationId store(
             ApplicationId id, UserId applicant, FundingCallId call, ApplicationStatus status, Instant updatedAt) {
+        return store(
+                id, applicant, call, status, status == ApplicationStatus.DRAFT ? null : updatedAt, null, updatedAt);
+    }
+
+    private ApplicationId storeWithQuestion(ApplicationStatus status, InformationReply reply) {
+        InformationRequest question =
+                new InformationRequest(new UserId("assessor-1"), "Waar zijn de statuten?", REPLY_BY, TUESDAY, reply);
+        return store(ApplicationId.generate(), ME, NEIGHBOURHOOD_CALL, status, MONDAY, question, TUESDAY);
+    }
+
+    private ApplicationId store(
+            ApplicationId id,
+            UserId applicant,
+            FundingCallId call,
+            ApplicationStatus status,
+            Instant submittedAt,
+            InformationRequest informationRequest,
+            Instant updatedAt) {
         lastReferenceNumber++;
         applications.save(GrantApplication.restore(new GrantApplicationSnapshot(
                 id,
@@ -275,8 +312,8 @@ class GrantApplicationSearchTest {
                 PROPOSAL,
                 List.of(),
                 status,
-                status == ApplicationStatus.DRAFT ? null : updatedAt,
-                null,
+                submittedAt,
+                informationRequest,
                 null,
                 null,
                 MONDAY,

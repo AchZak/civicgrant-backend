@@ -14,8 +14,10 @@ public record ApplicationSummary(
         ApplicationReference reference,
         FundingCallId fundingCallId,
         OrganisationId organisationId,
+        String organisationName,
         ApplicationStatus status,
         String projectTitle,
         Money requestedAmount,
         @Nullable Instant submittedAt,
+        @Nullable Instant replyBy,
         Instant updatedAt) {}
