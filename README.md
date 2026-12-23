@@ -22,7 +22,7 @@ A programme manager opens a funding call, for example "Neighbourhood Projects 20
 3. A decision maker approves or rejects. Every approval is taken from the call's budget.
 4. The applicant follows the status of their application and sees the outcome with its motivation. An e-mail tells them when the application is received, when an assessor has a question and when a decision is available; the question and the outcome are only shown after signing in.
 
-Applications are evaluated one by one as they come in (rolling evaluation). Good projects are funded until the budget runs out. It's a common model for smaller grants, and it keeps the project about the workflow: no scoring criteria, no ranking step, no bulk decisions.
+Applications are evaluated one by one as they come in (rolling evaluation). Good projects are funded until the budget runs out, and from then on the call takes no more applications. It's a common model for smaller grants, and it keeps the project about the workflow: no scoring criteria, no ranking step, no bulk decisions.
 
 ### Roles
 
@@ -43,6 +43,8 @@ Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGr
 - The enterprise number (KBO/BCE) must be valid, including its mod-97 checksum.
 - Only non-profits can apply: associations (vzw/asbl), international associations (ivzw/aisbl) and foundations.
 - An application can't be submitted after the call has closed.
+- Once nothing is left of a call's budget, nobody can start, change or submit an application to it any more, even before its closing date. Drafts stay readable. Applications submitted before that are still assessed, and get a motivated rejection on the ground that the budget is exhausted.
+- Applications are handled in the order they were submitted, and one that waits for the applicant's answer keeps its place. The assessors' and decision makers' lists start with the longest waiting, but nothing blocks a later one: otherwise one question could hold up the whole call for 30 days. So a later application can be approved first, and take the last of the budget.
 - The requested amount can't exceed the call's per-application cap, or the total cost of the project.
 - An application needs at least one supporting document, a PDF of at most 10 MB, before it can be submitted.
 - An assessor can ask the applicant for missing information once per application: one question, with 7 to 30 days to reply.
