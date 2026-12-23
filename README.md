@@ -232,14 +232,15 @@ The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps 
 - [x] OpenAPI contract and Belgif error responses
 - [x] Applicant flow: funding calls, organisations, grant applications, supporting documents and submission
 - [x] Assessment and decision flow
-- [x] Funding calls opened by a programme manager
+- [x] Asking an applicant for missing information, and replying to it
+- [x] Funding calls opened by a programme manager, and corrected until they open
 - [x] Angular frontend
 - [x] CI pipeline: formatting, tests, SonarQube analysis and image publishing
 - [x] Branch protection and security scanning
 - [x] Container image
 - [x] Shared Azure infrastructure: registry, pipeline identity and PostgreSQL server
 - [x] Test environment, deployed by the pipeline on every push to develop
-- [x] Staff sign-in with Microsoft Entra ID: app registration, app roles and token validation
+- [x] Sign-in with Microsoft Entra ID for applicants and staff: app registration, app roles and token validation
 - [x] Azure Policy guardrails on every CivicGrant resource group
 - [x] Observability: JSON logs with trace ids, business metrics, an alert on server errors and a monitoring workbook
 - [x] E-mail notifications to applicants: outbox, Service Bus and a notifier that scales from zero
