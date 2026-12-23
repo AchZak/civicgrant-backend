@@ -1,5 +1,6 @@
 package be.achzak.civicgrant.core.grantapplication.application.port.out;
 
+import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSearchCriteria;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
@@ -32,7 +33,7 @@ public final class InMemoryGrantApplicationRepository implements GrantApplicatio
 
     // Visibility only: the filters, the order and the paging are SQL, tested in persistence.
     @Override
-    public ApplicationPage search(ApplicationSearchCriteria criteria, int page, int pageSize) {
+    public ApplicationPage search(ApplicationSearchCriteria criteria, ApplicationOrder order, int page, int pageSize) {
         List<ApplicationSummary> visible = applications.values().stream()
                 .filter(application -> criteria.visibility().allows(application.applicant(), application.status()))
                 .map(InMemoryGrantApplicationRepository::summaryOf)

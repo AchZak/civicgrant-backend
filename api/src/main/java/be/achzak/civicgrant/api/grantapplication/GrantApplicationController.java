@@ -3,6 +3,7 @@ package be.achzak.civicgrant.api.grantapplication;
 import be.achzak.civicgrant.api.generated.api.ApplicationsApi;
 import be.achzak.civicgrant.api.generated.model.ApplicationDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationPageDto;
+import be.achzak.civicgrant.api.generated.model.ApplicationSortDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationStatusDto;
 import be.achzak.civicgrant.api.generated.model.CreateApplicationRequestDto;
 import be.achzak.civicgrant.api.generated.model.ProjectProposalDto;
@@ -22,6 +23,7 @@ import io.github.belgif.rest.problem.BadRequestProblem;
 import io.github.belgif.rest.problem.api.InEnum;
 import io.github.belgif.rest.problem.api.InputValidationIssues;
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
@@ -62,11 +64,15 @@ class GrantApplicationController implements ApplicationsApi {
 
     @Override
     public ResponseEntity<ApplicationPageDto> listApplications(
-            ApplicationStatusDto status, UUID fundingCallId, Integer page, Integer pageSize) {
+            List<ApplicationStatusDto> status,
+            UUID fundingCallId,
+            ApplicationSortDto sort,
+            Integer page,
+            Integer pageSize) {
         SearchApplicationsQuery query =
-                GrantApplicationApiMapper.toQuery(status, fundingCallId, page, pageSize, currentActor.get());
+                GrantApplicationApiMapper.toQuery(status, fundingCallId, sort, page, pageSize, currentActor.get());
         return ResponseEntity.ok(GrantApplicationApiMapper.toDto(
-                searchApplications.search(query), linkToPage(status, fundingCallId, pageSize)));
+                searchApplications.search(query), linkToPage(status, fundingCallId, sort, pageSize)));
     }
 
     private ApplicationId create(CreateApplicationRequestDto request, Actor actor) {
@@ -103,10 +109,14 @@ class GrantApplicationController implements ApplicationsApi {
     }
 
     private static IntFunction<URI> linkToPage(
-            @Nullable ApplicationStatusDto status, @Nullable UUID fundingCallId, int pageSize) {
+            @Nullable List<ApplicationStatusDto> status,
+            @Nullable UUID fundingCallId,
+            ApplicationSortDto sort,
+            int pageSize) {
         return page -> ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .queryParamIfPresent("status", Optional.ofNullable(status))
                 .queryParamIfPresent("fundingCallId", Optional.ofNullable(fundingCallId))
+                .queryParam("sort", sort)
                 .queryParam("page", page)
                 .queryParam("pageSize", pageSize)
                 .build()

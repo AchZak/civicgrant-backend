@@ -5,6 +5,7 @@ import static be.achzak.civicgrant.core.common.domain.error.CommonErrorCode.CONC
 import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.GrantApplicationRepository;
+import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSearchCriteria;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
@@ -16,6 +17,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Nulls;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.ArrayList;
@@ -56,10 +58,10 @@ class GrantApplicationPersistenceAdapter implements GrantApplicationRepository {
     }
 
     @Override
-    public ApplicationPage search(ApplicationSearchCriteria criteria, int page, int pageSize) {
+    public ApplicationPage search(ApplicationSearchCriteria criteria, ApplicationOrder order, int page, int pageSize) {
         long total = count(criteria);
         long offset = (long) (page - 1) * pageSize;
-        List<ApplicationSummary> items = offset < total ? load(criteria, (int) offset, pageSize) : List.of();
+        List<ApplicationSummary> items = offset < total ? load(criteria, order, (int) offset, pageSize) : List.of();
         return new ApplicationPage(items, page, pageSize, total);
     }
 
@@ -71,7 +73,8 @@ class GrantApplicationPersistenceAdapter implements GrantApplicationRepository {
         return entityManager.createQuery(query).getSingleResult();
     }
 
-    private List<ApplicationSummary> load(ApplicationSearchCriteria criteria, int offset, int pageSize) {
+    private List<ApplicationSummary> load(
+            ApplicationSearchCriteria criteria, ApplicationOrder order, int offset, int pageSize) {
         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
         CriteriaQuery<GrantApplicationSummaryRow> query = builder.createQuery(GrantApplicationSummaryRow.class);
         Root<GrantApplicationJpaEntity> application = query.from(GrantApplicationJpaEntity.class);
@@ -88,7 +91,12 @@ class GrantApplicationPersistenceAdapter implements GrantApplicationRepository {
                         application.get(GrantApplicationJpaEntity_.updatedAt)))
                 .where(predicates(criteria, builder, application))
                 .orderBy(
-                        builder.desc(application.get(GrantApplicationJpaEntity_.updatedAt)),
+                        switch (order) {
+                            case LAST_CHANGED_FIRST ->
+                                builder.desc(application.get(GrantApplicationJpaEntity_.updatedAt));
+                            case FIRST_SUBMITTED_FIRST ->
+                                builder.asc(application.get(GrantApplicationJpaEntity_.submittedAt), Nulls.LAST);
+                        },
                         builder.asc(application.get(GrantApplicationJpaEntity_.id)));
         return entityManager
                 .createQuery(query)

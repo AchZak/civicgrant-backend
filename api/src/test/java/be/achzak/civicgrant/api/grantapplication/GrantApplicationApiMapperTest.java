@@ -5,6 +5,7 @@ import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures
 import static be.achzak.civicgrant.api.security.AccessTokens.actor;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import be.achzak.civicgrant.api.generated.model.ApplicationSortDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationStatusDto;
 import be.achzak.civicgrant.api.generated.model.LanguageDto;
 import be.achzak.civicgrant.api.generated.model.ProjectProposalDto;
@@ -14,6 +15,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import java.math.BigDecimal;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -55,7 +57,8 @@ class GrantApplicationApiMapperTest {
     @DisplayName("maps every status of the contract to the domain")
     void mapsEveryStatusOfTheContractToTheDomain(ApplicationStatusDto status) {
         // when
-        SearchApplicationsQuery query = GrantApplicationApiMapper.toQuery(status, null, 1, 20, actor(Role.ASSESSOR));
+        SearchApplicationsQuery query = GrantApplicationApiMapper.toQuery(
+                List.of(status), null, ApplicationSortDto._UPDATED_AT, 1, 20, actor(Role.ASSESSOR));
 
         // then
         assertThat(query.statuses()).extracting(Enum::name).containsExactly(status.name());

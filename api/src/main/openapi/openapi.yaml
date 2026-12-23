@@ -276,10 +276,11 @@ paths:
       description: |
         Roles: APPLICANT, ASSESSOR, DECISION_MAKER. Applicants see their own
         applications; assessors and decision makers see every application except
-        drafts. Most recently changed first.
+        drafts.
       parameters:
         - $ref: '#/components/parameters/StatusFilter'
         - $ref: '#/components/parameters/FundingCallFilter'
+        - $ref: '#/components/parameters/ApplicationSort'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -963,9 +964,11 @@ components:
       name: status
       in: query
       required: false
-      description: Only applications in this status
+      description: Only applications in one of these statuses
       schema:
-        $ref: '#/components/schemas/ApplicationStatus'
+        type: array
+        items:
+          $ref: '#/components/schemas/ApplicationStatus'
     FundingCallStatusFilter:
       name: status
       in: query
@@ -981,6 +984,16 @@ components:
       schema:
         type: string
         format: uuid
+    ApplicationSort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        `-updatedAt` lists the last changed first. `submittedAt` lists the first
+        submitted first: the order in which applications are handled. Drafts, which
+        have no submission date, then come last.
+      schema:
+        $ref: '#/components/schemas/ApplicationSort'
     Page:
       name: page
       in: query
@@ -1380,6 +1393,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    ApplicationSort:
+      type: string
+      enum: [-updatedAt, submittedAt]
+      default: -updatedAt
 
     ApplicationSummary:
       description: The main facts of an application, for lists

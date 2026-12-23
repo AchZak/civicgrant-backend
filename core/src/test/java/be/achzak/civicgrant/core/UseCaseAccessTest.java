@@ -9,6 +9,7 @@ import static be.achzak.civicgrant.core.common.domain.identity.Role.APPLICANT;
 import static be.achzak.civicgrant.core.common.domain.identity.Role.ASSESSOR;
 import static be.achzak.civicgrant.core.common.domain.identity.Role.DECISION_MAKER;
 import static be.achzak.civicgrant.core.common.domain.identity.Role.PROGRAMME_MANAGER;
+import static be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder.LAST_CHANGED_FIRST;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aDraftApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSubmittedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.PdfFiles.aPdf;
@@ -216,7 +217,7 @@ class UseCaseAccessTest {
                     "search applications",
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
                     actor -> new SearchApplicationsService(applications())
-                            .search(new SearchApplicationsQuery(Set.of(), Set.of(), 1, 20, actor))),
+                            .search(new SearchApplicationsQuery(Set.of(), Set.of(), LAST_CHANGED_FIRST, 1, 20, actor))),
             useCase(
                     "get a document",
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
@@ -366,8 +367,8 @@ class UseCaseAccessTest {
                     new SearchApplicationsService(new InMemoryGrantApplicationRepository(mine, someoneElses));
 
             // when
-            ApplicationPage page =
-                    service.search(new SearchApplicationsQuery(Set.of(), Set.of(), 1, 20, anApplicant()));
+            ApplicationPage page = service.search(
+                    new SearchApplicationsQuery(Set.of(), Set.of(), LAST_CHANGED_FIRST, 1, 20, anApplicant()));
 
             // then
             assertThat(page.items()).extracting(ApplicationSummary::id).containsExactly(mine.id());

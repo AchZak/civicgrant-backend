@@ -23,6 +23,6 @@ public class SearchApplicationsService implements SearchApplicationsUseCase {
         query.actor().requireAnyRole(Role.APPLICANT, Role.ASSESSOR, Role.DECISION_MAKER);
         ApplicationSearchCriteria criteria = new ApplicationSearchCriteria(
                 ApplicationVisibility.of(query.actor()), query.statuses(), query.fundingCalls());
-        return applications.search(criteria, query.page(), query.pageSize());
+        return applications.search(criteria, query.order(), query.page(), query.pageSize());
     }
 }

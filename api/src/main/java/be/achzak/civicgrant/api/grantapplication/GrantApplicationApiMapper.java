@@ -4,6 +4,7 @@ import static java.time.ZoneOffset.UTC;
 
 import be.achzak.civicgrant.api.generated.model.ApplicationDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationPageDto;
+import be.achzak.civicgrant.api.generated.model.ApplicationSortDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationStatusDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationSummaryDto;
 import be.achzak.civicgrant.api.generated.model.CreateApplicationRequestDto;
@@ -16,6 +17,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.CreateApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.EditApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
+import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
@@ -26,9 +28,11 @@ import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 final class GrantApplicationApiMapper {
@@ -48,10 +52,26 @@ final class GrantApplicationApiMapper {
     }
 
     static SearchApplicationsQuery toQuery(
-            @Nullable ApplicationStatusDto status, @Nullable UUID fundingCallId, int page, int pageSize, Actor actor) {
-        Set<ApplicationStatus> statuses = status == null ? Set.of() : Set.of(ApplicationStatus.valueOf(status.name()));
+            @Nullable List<ApplicationStatusDto> status,
+            @Nullable UUID fundingCallId,
+            ApplicationSortDto sort,
+            int page,
+            int pageSize,
+            Actor actor) {
+        Set<ApplicationStatus> statuses = status == null
+                ? Set.of()
+                : status.stream()
+                        .map(dto -> ApplicationStatus.valueOf(dto.name()))
+                        .collect(Collectors.toUnmodifiableSet());
         Set<FundingCallId> fundingCalls = fundingCallId == null ? Set.of() : Set.of(new FundingCallId(fundingCallId));
-        return new SearchApplicationsQuery(statuses, fundingCalls, page, pageSize, actor);
+        return new SearchApplicationsQuery(statuses, fundingCalls, toDomain(sort), page, pageSize, actor);
+    }
+
+    private static ApplicationOrder toDomain(ApplicationSortDto sort) {
+        return switch (sort) {
+            case _UPDATED_AT -> ApplicationOrder.LAST_CHANGED_FIRST;
+            case SUBMITTED_AT -> ApplicationOrder.FIRST_SUBMITTED_FIRST;
+        };
     }
 
     static ProjectProposal toDomain(ProjectProposalDto proposal) {

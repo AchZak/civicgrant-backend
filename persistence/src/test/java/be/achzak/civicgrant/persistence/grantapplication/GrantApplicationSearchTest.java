@@ -1,6 +1,8 @@
 package be.achzak.civicgrant.persistence.grantapplication;
 
 import static be.achzak.civicgrant.core.common.domain.Money.euros;
+import static be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder.FIRST_SUBMITTED_FIRST;
+import static be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder.LAST_CHANGED_FIRST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
@@ -25,6 +27,7 @@ import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import be.achzak.civicgrant.persistence.PersistenceTest;
 import java.time.Instant;
 import java.time.Year;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -89,8 +92,8 @@ class GrantApplicationSearchTest {
         store(SOMEONE_ELSE, ApplicationStatus.SUBMITTED, WEDNESDAY);
 
         // when
-        ApplicationPage page =
-                applications.search(new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), 1, 20);
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), LAST_CHANGED_FIRST, 1, 20);
 
         // then
         assertThat(idsOf(page)).containsExactly(mySubmitted, myDraft);
@@ -106,8 +109,8 @@ class GrantApplicationSearchTest {
         ApplicationId othersSubmitted = store(SOMEONE_ELSE, ApplicationStatus.SUBMITTED, WEDNESDAY);
 
         // when
-        ApplicationPage page =
-                applications.search(new ApplicationSearchCriteria(AS_STAFF, ANY_STATUS, ANY_CALL), 1, 20);
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_STAFF, ANY_STATUS, ANY_CALL), LAST_CHANGED_FIRST, 1, 20);
 
         // then
         assertThat(idsOf(page)).containsExactly(othersSubmitted, myDraft);
@@ -123,7 +126,10 @@ class GrantApplicationSearchTest {
 
         // when
         ApplicationPage page = applications.search(
-                new ApplicationSearchCriteria(AS_APPLICANT, Set.of(ApplicationStatus.SUBMITTED), ANY_CALL), 1, 20);
+                new ApplicationSearchCriteria(AS_APPLICANT, Set.of(ApplicationStatus.SUBMITTED), ANY_CALL),
+                LAST_CHANGED_FIRST,
+                1,
+                20);
 
         // then
         assertThat(idsOf(page)).containsExactly(submitted);
@@ -139,7 +145,10 @@ class GrantApplicationSearchTest {
 
         // when
         ApplicationPage page = applications.search(
-                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, Set.of(CULTURE_CALL)), 1, 20);
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, Set.of(CULTURE_CALL)),
+                LAST_CHANGED_FIRST,
+                1,
+                20);
 
         // then
         assertThat(idsOf(page)).containsExactly(toCulture);
@@ -153,8 +162,8 @@ class GrantApplicationSearchTest {
         ApplicationId submitted = store(ME, ApplicationStatus.SUBMITTED, TUESDAY);
 
         // when
-        ApplicationPage page =
-                applications.search(new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), 1, 20);
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), LAST_CHANGED_FIRST, 1, 20);
 
         // then
         assertThat(page.items())
@@ -182,11 +191,31 @@ class GrantApplicationSearchTest {
         ApplicationId newest = store(ME, ApplicationStatus.DRAFT, WEDNESDAY);
 
         // when
-        ApplicationPage page =
-                applications.search(new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), 1, 20);
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), LAST_CHANGED_FIRST, 1, 20);
 
         // then
         assertThat(idsOf(page)).containsExactly(newest, tiedLow, tiedHigh, oldest);
+    }
+
+    @Test
+    @DisplayName("lists the first submitted first when asked to, whatever changed since, and drafts last")
+    void listsTheFirstSubmittedFirstWhenAskedToAndDraftsLast() {
+        // given
+        ApplicationId draft = store(ME, ApplicationStatus.DRAFT, MONDAY);
+        ApplicationId submittedSecond = store(ME, ApplicationStatus.SUBMITTED, TUESDAY);
+        ApplicationId submittedFirst = store(ME, ApplicationStatus.SUBMITTED, MONDAY);
+        jdbc.sql("UPDATE civicgrant.grant_application SET updated_at = :changed WHERE id = :id")
+                .param("changed", WEDNESDAY.atOffset(ZoneOffset.UTC))
+                .param("id", submittedFirst.value())
+                .update();
+
+        // when
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), FIRST_SUBMITTED_FIRST, 1, 20);
+
+        // then
+        assertThat(idsOf(page)).containsExactly(submittedFirst, submittedSecond, draft);
     }
 
     @Test
@@ -198,8 +227,8 @@ class GrantApplicationSearchTest {
         store(ME, ApplicationStatus.DRAFT, WEDNESDAY);
 
         // when
-        ApplicationPage page =
-                applications.search(new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), 2, 2);
+        ApplicationPage page = applications.search(
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), LAST_CHANGED_FIRST, 2, 2);
 
         // then
         assertThat(idsOf(page)).containsExactly(oldest);
@@ -216,7 +245,10 @@ class GrantApplicationSearchTest {
 
         // when
         ApplicationPage page = applications.search(
-                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL), Integer.MAX_VALUE, 100);
+                new ApplicationSearchCriteria(AS_APPLICANT, ANY_STATUS, ANY_CALL),
+                LAST_CHANGED_FIRST,
+                Integer.MAX_VALUE,
+                100);
 
         // then
         assertThat(page.items()).isEmpty();
