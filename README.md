@@ -63,7 +63,7 @@ Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGr
 - The proposed and granted amounts can't exceed the requested amount.
 - An approval can't exceed what is left of the call's budget, even when two decision makers approve at the same time.
 - Every decision needs a motivation, and a rejection needs one of the formal grounds (ineligible, budget exhausted, incomplete, insufficient quality). Belgian administrative law requires public decisions to be motivated, so this isn't optional.
-- Every relevant action is written to an audit trail.
+- Every relevant action is written to an audit trail, which can only be added to.
 
 The rules live in the domain model and are covered by unit tests named after the rule. The database repeats the most important ones as constraints, as a safety net.
 
@@ -184,7 +184,7 @@ The choices that shape the code and the Azure setup most.
 
 **Roles are checked in the use cases, and the build fails if one forgets.** Every use case starts by checking the caller's role, before it loads anything, so a caller without the role learns nothing about what exists. The endpoints have no role rules of their own. A use case lists every role it accepts, never "any role", so a role added later gets nothing until someone decides it should.
 
-**The audit trail is built from domain events, and holds no free text.** Every state change records an event, and a listener writes its audit entry in the same transaction, so there's never a change without its history, nor history of a change that was rolled back. Entries hold ids, codes and amounts, never what people typed: audit rows are append-only, so personal data in them could never be erased on request, as the GDPR requires. The same trail gives each application its history.
+**The audit trail is built from domain events, and holds no free text.** Every state change records an event, and a listener writes its audit entry in the same transaction, so there's never a change without its history, nor history of a change that was rolled back. PostgreSQL refuses to change or delete an entry afterwards. That's also why entries hold ids, codes and amounts, never what people typed: personal data in them could never be erased on request, as the GDPR requires. The same trail gives each application its history.
 
 **Notifications leave through an outbox, written in the same transaction as the change.** After the commit a relay puts the outbox row on a Service Bus queue, and a sweep every minute picks up whatever a crash left behind. So no e-mail goes out for a change that was rolled back, and none is lost while Service Bus can't be reached. Delivery is at least once: the row's id travels along to Communication Services, which refuses to use it twice, so nobody gets the same e-mail twice. The e-mail only says that something happened and links to the portal, and the address is looked up in Entra when it's sent, never stored.
 

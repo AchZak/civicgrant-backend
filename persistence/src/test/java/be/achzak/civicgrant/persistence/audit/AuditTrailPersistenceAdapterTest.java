@@ -43,6 +43,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -155,6 +157,33 @@ class AuditTrailPersistenceAdapterTest {
             assertThat(thrown)
                     .isInstanceOf(DataIntegrityViolationException.class)
                     .hasMessageContaining("ck_audit_event_subject");
+        }
+    }
+
+    @Nested
+    @DisplayName("Keeping an entry")
+    class Keeping {
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(
+                strings = {
+                    "UPDATE civicgrant.audit_event SET actor_oid = 'someone-else'",
+                    "DELETE FROM civicgrant.audit_event"
+                })
+        @DisplayName("refuses to change or delete a stored entry")
+        void refusesToChangeOrDeleteAStoredEntry(String statement) {
+            // given
+            auditTrail.append(AuditEntry.from(
+                    new OrganisationRegistered(storeOrganisation(), ENTERPRISE_NUMBER, APPLICANT, NOW)));
+            entityManager.flush();
+
+            // when
+            Throwable thrown = catchThrowable(() -> jdbc.sql(statement).update());
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("audit_event is append-only");
         }
     }
 
