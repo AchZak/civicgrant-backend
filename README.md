@@ -3,11 +3,17 @@
 [![CI](https://github.com/AchZak/civicgrant-backend/actions/workflows/ci.yaml/badge.svg?branch=develop)](https://github.com/AchZak/civicgrant-backend/actions/workflows/ci.yaml?query=branch%3Adevelop)
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=AchZak_civicgrant-backend&metric=alert_status)](https://sonarcloud.io/summary/overall?id=AchZak_civicgrant-backend)
 
-A grant application portal for a (fictional) Belgian public administration. Non-profit organisations apply for funding through a call for projects, a civil servant assesses each application, and a separate decision maker approves or rejects it with a written motivation.
+A grant application portal for a (fictional) Belgian public administration, built with Java 25 and Spring Boot 4 and running on Azure. Non-profit organisations apply for funding through a call for projects, a civil servant assesses each application, and a separate decision maker approves or rejects it with a written motivation.
 
 I built this to get hands-on with Azure on a project that looks like the applications I work on day to day: a real workflow, real rules, three languages, and more than one kind of user.
 
-This repository holds the backend and its Azure infrastructure. The Angular frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend).
+- **Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, JSpecify with NullAway, in a hexagonal architecture
+- **Azure:** Container Apps, Service Bus, Blob Storage, Database for PostgreSQL, Entra ID, managed identities and Azure Policy, all defined in Bicep
+- **Delivery:** GitHub Actions deploys every push to `develop` to a test environment, and promotes the same images to production after a manual approval. SonarQube Cloud and CodeQL check the code, and Renovate proposes the updates
+- **Testing:** JUnit, Testcontainers, ArchUnit, and Playwright in the frontend
+- **Frontend:** Angular 22 with signals and PrimeNG, in Dutch, French and English
+
+This repository holds the backend and its Azure infrastructure. The frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend). If you only have a few minutes, start with [Where to look first](#where-to-look-first).
 
 One application from start to finish, in the frontend: the applicant submits it, an assessor asks for a missing document and assesses the application once the applicant has answered, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
 
@@ -107,13 +113,9 @@ Each adapter depends on `core`, never on another adapter, and brings only its ow
 
 The API is contract-first: `api/src/main/openapi/openapi.yaml` is written by hand and is the single source of truth. It follows Belgif, the REST guidelines shared by Belgian public institutions, including their problem format for error responses. The Spring interfaces and the frontend's TypeScript types are generated from it, and the pipeline lints it with Redocly on every change. Each version of the contract is tagged `api-v` plus its `info.version`, such as `api-v0.2.0`, and never moved afterwards: the frontend generates its types from one of those tags, so it moves to a new contract on purpose, in a pull request of its own. The application serves the API only, not its documentation. The message the API puts on the queue has its own hand-written contract next to it, `asyncapi.yaml`, linted the same way, and the tests on both sides of the queue check its example.
 
-**Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, Azure Service Bus, JSpecify with NullAway
-**Frontend:** Angular 22 with signals and PrimeNG, in Dutch, French and English, in its own repository
-**Testing:** JUnit, Testcontainers, ArchUnit, Playwright
-
 ### Where to look first
 
-If you only have a few minutes, these files show how the pieces fit:
+These files show how the pieces fit:
 
 - [GrantApplication](core/src/main/java/be/achzak/civicgrant/core/grantapplication/domain/GrantApplication.java): the aggregate. Every step of the workflow is a method named after it, and each one checks who acts, the status and the data, or throws.
 - [ApproveApplicationService](core/src/main/java/be/achzak/civicgrant/core/grantapplication/application/service/ApproveApplicationService.java): a use case from start to end. It checks the role, changes two aggregates in one transaction so the budget can't be overspent, saves, then publishes the events.
@@ -137,7 +139,7 @@ If you only have a few minutes, these files show how the pieces fit:
 | Communication Services | Sending the applicant's e-mails, from an Azure-managed domain |
 | Entra ID | Sign-in for applicants and staff, and app roles |
 | Managed Identity | Passwordless access to PostgreSQL, Blob Storage, Service Bus and Communication Services |
-| Application Insights | Logs, metrics and request tracing |
+| Application Insights | Logs with trace ids, request tracing and business metrics |
 | Azure Policy | Refusing any resource that breaks the project's security and region rules |
 | Azure Monitor | Email alerts on server errors and on dead-lettered notifications, and a monitoring workbook per environment |
 
@@ -172,7 +174,7 @@ All infrastructure is defined in Bicep: [infra/README.md](infra/README.md) shows
 
 There's no acceptance environment. It would run the same images on the same infrastructure as test, and there's nobody but me to accept anything, so it would add a deploy to every change and tell me nothing new. What matters is that production only gets what test already ran.
 
-The pipeline authenticates to Azure with workload identity federation, so there are no stored credentials anywhere, including in CI.
+The pipeline authenticates to Azure with workload identity federation, so no Azure credentials are stored anywhere. The only secret the workflows use is SonarQube's token.
 
 ## Decisions
 
@@ -225,29 +227,15 @@ Requirements: JDK 25 and Docker.
 ./mvnw -pl app spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-The `local` profile starts PostgreSQL and Azurite through `compose.yaml`, keeps their data between runs and loads demo data from `db/seed`: five funding calls and eighteen applications, from newly submitted to decided. When that script changes, the next start empties the local database and loads it again. Their documents are all the same sample PDF, which the application stores as soon as that script has run. Tests don't use it: they run against a throwaway PostgreSQL and Azurite started by Testcontainers.
+The first command also runs every test. They need Docker but no Azure or Entra account: Testcontainers starts a throwaway PostgreSQL, Azurite and Service Bus emulator, with the SQL Server the emulator needs.
+
+The second starts the API on port 8080. The `local` profile starts the same four containers through `compose.yaml`, which accepts Microsoft's licences for the emulator and SQL Server. It keeps the database and the documents between runs and loads demo data from `db/seed`: five funding calls and eighteen applications, from newly submitted to decided. When that script changes, the next start empties the local database and loads it again. Their documents are all the same sample PDF, which the application stores as soon as that script has run.
+
+Every call under `/api` needs an access token from the project's own Entra tenant, so without an account there the API starts but answers 401. The walkthrough at the top shows it in use, and the frontend's Playwright journeys run against a mocked API, without an account.
 
 ## Status
 
-- [x] Database schema
-- [x] Multi-module structure
-- [x] Domain model and rules
-- [x] OpenAPI contract and Belgif error responses
-- [x] Applicant flow: funding calls, organisations, grant applications, supporting documents and submission
-- [x] Assessment and decision flow
-- [x] Asking an applicant for missing information, and replying to it
-- [x] Funding calls opened by a programme manager, and corrected until they open
-- [x] Angular frontend
-- [x] CI pipeline: formatting, tests, SonarQube analysis and image publishing
-- [x] Branch protection and security scanning
-- [x] Container image
-- [x] Shared Azure infrastructure: registry, pipeline identity and PostgreSQL server
-- [x] Test environment, deployed by the pipeline on every push to develop
-- [x] Sign-in with Microsoft Entra ID for applicants and staff: app registration, app roles and token validation
-- [x] Azure Policy guardrails on every CivicGrant resource group
-- [x] Observability: JSON logs with trace ids, business metrics, an alert on server errors and a monitoring workbook
-- [x] E-mail notifications to applicants: outbox, Service Bus and a notifier that scales from zero
-- [x] Production, released from test after a manual approval
+Everything described here is built and runs on Azure. Test follows `develop`; production only changes when I release it, so it can be behind.
 
 ## Out of scope
 
@@ -257,3 +245,11 @@ Things a real system would need, left out to keep the project finishable:
 - Private networking (VNet integration, private endpoints) and API Management.
 - Payments of approved grants.
 - Appeals against a decision.
+- Withdrawing an application, or deleting a draft.
+- Scanning uploaded documents for malware.
+- Retention periods, and erasing someone's personal data on request.
+- Rate limiting.
+
+## Licence
+
+[MIT](LICENSE). The vendored Belgif schema in `api/src/main/openapi/belgif` keeps its own licence, Apache 2.0.
