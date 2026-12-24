@@ -10,6 +10,6 @@ public interface DocumentStorage {
 
     InputStream open(ApplicationId applicationId, DocumentId documentId);
 
-    // Deleting a file that's already gone does nothing, so a retried cleanup never fails.
+    // Does nothing when the file is already gone.
     void delete(ApplicationId applicationId, DocumentId documentId);
 }
