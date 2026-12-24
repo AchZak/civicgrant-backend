@@ -107,6 +107,7 @@ class GrantApplicationControllerTest {
                     .extractingPath("$.reference")
                     .asString()
                     .isEqualTo("CG-2026-000042");
+            assertThat(result).bodyJson().extractingPath("$.ownApplication").isEqualTo(true);
             assertThat(result).bodyJson().extractingPath("$.status").asString().isEqualTo("DRAFT");
             assertThat(result).bodyJson().doesNotHavePath("$.submittedAt");
         }
@@ -210,6 +211,7 @@ class GrantApplicationControllerTest {
                     .extractingPath("$.organisationId")
                     .asString()
                     .isEqualTo(ORGANISATION_ID.value().toString());
+            assertThat(result).bodyJson().extractingPath("$.ownApplication").isEqualTo(false);
             assertThat(result).bodyJson().extractingPath("$.status").asString().isEqualTo("SUBMITTED");
             assertThat(result)
                     .bodyJson()

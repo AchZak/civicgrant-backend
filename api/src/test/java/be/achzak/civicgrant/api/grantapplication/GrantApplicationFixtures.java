@@ -1,7 +1,9 @@
 package be.achzak.civicgrant.api.grantapplication;
 
+import static be.achzak.civicgrant.api.security.AccessTokens.actor;
 import static be.achzak.civicgrant.core.common.domain.Money.euros;
 
+import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
@@ -39,6 +41,7 @@ final class GrantApplicationFixtures {
     static final Instant REPLIED_AT = Instant.parse("2026-04-25T18:45:00Z");
     static final Instant ASSESSED_AT = Instant.parse("2026-05-04T14:00:00Z");
     static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
+    private static final UserId APPLICANT = new UserId("applicant-1");
     private static final UserId DECISION_MAKER = new UserId("decision-maker-1");
 
     private GrantApplicationFixtures() {}
@@ -53,15 +56,17 @@ final class GrantApplicationFixtures {
     }
 
     static GrantApplication aDraft(ProjectProposal proposal) {
-        return application(proposal, ApplicationStatus.DRAFT, null, null, CREATED_AT);
+        return application(actor(Role.APPLICANT).id(), proposal, ApplicationStatus.DRAFT, null, null, CREATED_AT);
     }
 
     static GrantApplication aSubmittedApplication() {
-        return application(aProposal(Language.NL), ApplicationStatus.SUBMITTED, SUBMITTED_AT, null, SUBMITTED_AT);
+        return application(
+                APPLICANT, aProposal(Language.NL), ApplicationStatus.SUBMITTED, SUBMITTED_AT, null, SUBMITTED_AT);
     }
 
     static GrantApplication anApplicationAwaitingInformation() {
         return application(
+                APPLICANT,
                 aProposal(Language.NL),
                 ApplicationStatus.INFORMATION_REQUESTED,
                 SUBMITTED_AT,
@@ -71,6 +76,7 @@ final class GrantApplicationFixtures {
 
     static GrantApplication anApplicationWithAReply() {
         return application(
+                APPLICANT,
                 aProposal(Language.NL),
                 ApplicationStatus.SUBMITTED,
                 SUBMITTED_AT,
@@ -130,7 +136,7 @@ final class GrantApplicationFixtures {
                 new ApplicationReference("CG-2026-000042"),
                 FUNDING_CALL_ID,
                 ORGANISATION_ID,
-                new UserId("3f1c2b7e-5a4d-4c3b-9e2f-1a0b9c8d7e6f"),
+                APPLICANT,
                 aProposal(Language.NL),
                 List.of(),
                 status,
@@ -150,6 +156,7 @@ final class GrantApplicationFixtures {
     }
 
     private static GrantApplication application(
+            UserId applicant,
             ProjectProposal proposal,
             ApplicationStatus status,
             Instant submittedAt,
@@ -160,7 +167,7 @@ final class GrantApplicationFixtures {
                 new ApplicationReference("CG-2026-000042"),
                 FUNDING_CALL_ID,
                 ORGANISATION_ID,
-                new UserId("3f1c2b7e-5a4d-4c3b-9e2f-1a0b9c8d7e6f"),
+                applicant,
                 proposal,
                 List.of(),
                 status,

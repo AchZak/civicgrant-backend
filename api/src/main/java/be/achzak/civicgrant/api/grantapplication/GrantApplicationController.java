@@ -102,7 +102,7 @@ class GrantApplicationController implements ApplicationsApi {
     }
 
     private ApplicationDto read(ApplicationId id, Actor actor) {
-        return GrantApplicationApiMapper.toDto(getApplication.get(new GetApplicationQuery(id, actor)));
+        return GrantApplicationApiMapper.toDto(getApplication.get(new GetApplicationQuery(id, actor)), actor);
     }
 
     private static URI locationOf(ApplicationId id) {

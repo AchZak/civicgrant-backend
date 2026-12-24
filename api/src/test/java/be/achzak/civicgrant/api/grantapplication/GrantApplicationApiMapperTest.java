@@ -43,7 +43,7 @@ class GrantApplicationApiMapperTest {
     @DisplayName("maps every language of the domain to the contract")
     void mapsEveryLanguageOfTheDomainToTheContract(Language language) {
         // when
-        String mapped = GrantApplicationApiMapper.toDto(aDraft(aProposal(language)))
+        String mapped = GrantApplicationApiMapper.toDto(aDraft(aProposal(language)), actor(Role.APPLICANT))
                 .getProposal()
                 .getLanguage()
                 .name();

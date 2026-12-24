@@ -84,12 +84,13 @@ final class GrantApplicationApiMapper {
                 Language.valueOf(proposal.getLanguage().name()));
     }
 
-    static ApplicationDto toDto(GrantApplication application) {
+    static ApplicationDto toDto(GrantApplication application, Actor reader) {
         ApplicationDto dto = new ApplicationDto(
                 application.id().value(),
                 application.reference().value(),
                 application.fundingCallId().value(),
                 application.organisationId().value(),
+                application.applicant().equals(reader.id()),
                 toDto(application.status()),
                 toDto(application.proposal()),
                 application.documents().stream()

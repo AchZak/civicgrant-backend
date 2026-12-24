@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -1419,7 +1419,7 @@ components:
     Application:
       description: A grant application
       type: object
-      required: [id, reference, fundingCallId, organisationId, status, proposal, documents, createdAt, updatedAt]
+      required: [id, reference, fundingCallId, organisationId, ownApplication, status, proposal, documents, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1434,6 +1434,11 @@ components:
         organisationId:
           type: string
           format: uuid
+        ownApplication:
+          description: |
+            Whether the caller is its applicant: the only one who may change it, and never
+            the one who assesses it or decides on it
+          type: boolean
         status:
           $ref: '#/components/schemas/ApplicationStatus'
         proposal:
