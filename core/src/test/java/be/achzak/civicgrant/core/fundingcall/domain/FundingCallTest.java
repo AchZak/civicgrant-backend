@@ -44,7 +44,7 @@ class FundingCallTest {
             call.commitGrant(euros("5000.00"), aDecisionMaker(), NOW);
 
             // then
-            assertThat(call.remainingBudget()).isEqualTo(euros("15000.00"));
+            assertThat(call.budget().remaining()).isEqualTo(euros("15000.00"));
         }
 
         @Test
@@ -60,7 +60,7 @@ class FundingCallTest {
             call.commitGrant(euros("10000.00"), aDecisionMaker(), NOW);
 
             // then
-            assertThat(call.remainingBudget()).isEqualTo(Money.ZERO);
+            assertThat(call.budget().remaining()).isEqualTo(Money.ZERO);
         }
 
         @Test
@@ -77,7 +77,7 @@ class FundingCallTest {
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("GRANT_EXCEEDS_REMAINING_BUDGET");
-            assertThat(call.remainingBudget()).isEqualTo(euros("10000.00"));
+            assertThat(call.budget().remaining()).isEqualTo(euros("10000.00"));
         }
 
         @Test
@@ -179,7 +179,7 @@ class FundingCallTest {
             FundingCall call = launch(openNow);
 
             // then
-            assertThat(call.isOpenAt(NOW)).isTrue();
+            assertThat(call.submissionPeriod()).isEqualTo(openNow);
         }
 
         @Test

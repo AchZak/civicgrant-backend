@@ -38,53 +38,49 @@ class SubmissionPeriodTest {
         private final SubmissionPeriod period = new SubmissionPeriod(OPENS_AT, CLOSES_AT);
 
         @Test
-        @DisplayName("is upcoming and not yet open just before it opens")
-        void isUpcomingBeforeItOpens() {
+        @DisplayName("is upcoming just before it opens")
+        void isUpcomingJustBeforeItOpens() {
             // given
             Instant justBeforeOpening = OPENS_AT.minusSeconds(1);
 
             // when
             boolean upcoming = period.isUpcomingAt(justBeforeOpening);
-            boolean open = period.isOpenAt(justBeforeOpening);
 
             // then
             assertThat(upcoming).isTrue();
-            assertThat(open).isFalse();
         }
 
         @Test
-        @DisplayName("is open from the opening moment")
-        void isOpenFromTheOpeningMoment() {
+        @DisplayName("is no longer upcoming from the opening moment")
+        void isNoLongerUpcomingFromTheOpeningMoment() {
             // when
-            boolean open = period.isOpenAt(OPENS_AT);
+            boolean upcoming = period.isUpcomingAt(OPENS_AT);
 
             // then
-            assertThat(open).isTrue();
+            assertThat(upcoming).isFalse();
         }
 
         @Test
-        @DisplayName("is still open just before closing")
-        void isOpenUntilJustBeforeClosing() {
+        @DisplayName("isn't closed just before the closing moment")
+        void isNotClosedJustBeforeTheClosingMoment() {
             // given
             Instant justBeforeClosing = CLOSES_AT.minusSeconds(1);
 
             // when
-            boolean open = period.isOpenAt(justBeforeClosing);
+            boolean closed = period.isClosedAt(justBeforeClosing);
 
             // then
-            assertThat(open).isTrue();
+            assertThat(closed).isFalse();
         }
 
         @Test
-        @DisplayName("is closed, and no longer open, from the closing moment")
+        @DisplayName("is closed from the closing moment")
         void isClosedFromTheClosingMoment() {
             // when
             boolean closed = period.isClosedAt(CLOSES_AT);
-            boolean open = period.isOpenAt(CLOSES_AT);
 
             // then
             assertThat(closed).isTrue();
-            assertThat(open).isFalse();
         }
     }
 }

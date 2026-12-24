@@ -115,14 +115,6 @@ public final class FundingCall {
         events.add(new GrantCommitted(id, amount, decidedBy.id(), now));
     }
 
-    public boolean isOpenAt(Instant moment) {
-        return submissionPeriod.isOpenAt(moment);
-    }
-
-    public Money remainingBudget() {
-        return budget.remaining();
-    }
-
     public boolean isBudgetExhausted() {
         return !budget.remaining().isPositive();
     }
