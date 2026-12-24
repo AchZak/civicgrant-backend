@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -82,8 +82,8 @@ paths:
           $ref: '#/components/responses/DefaultProblem'
     post:
       tags: [FundingCalls]
-      operationId: openFundingCall
-      summary: Open a funding call
+      operationId: launchFundingCall
+      summary: Launch a funding call
       description: |
         Role: PROGRAMME_MANAGER. The call starts with nothing committed; applicants can
         submit from `opensAt` on, which may already have passed.
@@ -100,10 +100,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OpenFundingCallRequest'
+              $ref: '#/components/schemas/LaunchFundingCallRequest'
       responses:
         '201':
-          description: The opened funding call
+          description: The launched funding call
           headers:
             Location:
               $ref: '#/components/headers/Location'
@@ -153,7 +153,7 @@ paths:
         Role: PROGRAMME_MANAGER. Everything but the reference can change until
         `opensAt`; from then on people apply on these terms.
 
-        Problems: 400 as for opening a funding call, without the reference's;
+        Problems: 400 as for launching a funding call, without the reference's;
         409 `fundingCallAlreadyOpen`.
       requestBody:
         required: true
@@ -1154,9 +1154,9 @@ components:
       type: string
       enum: [UPCOMING, OPEN, CLOSED]
 
-    OpenFundingCallRequest:
+    LaunchFundingCallRequest:
       description: |
-        The funding call to open. Texts are measured after removing leading and
+        The funding call to launch. Texts are measured after removing leading and
         trailing spaces. In each language a title holds at most 200 characters, the
         purpose 2000 and a condition 500.
       type: object
@@ -1193,7 +1193,7 @@ components:
           $ref: '#/components/schemas/Amount'
 
     CorrectFundingCallRequest:
-      description: The funding call's new content, with the limits of `OpenFundingCallRequest`
+      description: The funding call's new content, with the limits of `LaunchFundingCallRequest`
       type: object
       required: [title, purpose, conditions, opensAt, closesAt, totalBudget, maxAmountPerApplication]
       properties:

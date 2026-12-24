@@ -31,7 +31,7 @@ public record HistoryEntry(HistoryStep step, Instant occurredAt) {
             case DOCUMENT_ATTACHED -> Optional.empty();
             case DOCUMENT_REMOVED -> Optional.empty();
             case ORGANISATION_REGISTERED -> Optional.empty();
-            case FUNDING_CALL_OPENED -> Optional.empty();
+            case FUNDING_CALL_LAUNCHED -> Optional.empty();
             case FUNDING_CALL_CORRECTED -> Optional.empty();
         };
     }

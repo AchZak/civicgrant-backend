@@ -438,7 +438,7 @@ FROM (SELECT application.funding_call_id, sum(decision.granted_amount) AS total
 WHERE granted.funding_call_id = call.id;
 
 INSERT INTO audit_event (funding_call_id, event_type, actor_oid, occurred_at, details)
-SELECT id, 'FUNDING_CALL_OPENED', 'demo-programme-manager', created_at,
+SELECT id, 'FUNDING_CALL_LAUNCHED', 'demo-programme-manager', created_at,
        jsonb_build_object('reference', reference, 'totalBudget', total_budget::text)
 FROM funding_call;
 

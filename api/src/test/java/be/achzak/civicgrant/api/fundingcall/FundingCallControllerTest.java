@@ -16,8 +16,8 @@ import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingC
 import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallUseCase;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallUseCase;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.LaunchFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.LaunchFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.search.FundingCallSummary;
@@ -59,19 +59,19 @@ class FundingCallControllerTest {
     private GetFundingCallUseCase getFundingCall;
 
     @MockitoBean
-    private OpenFundingCallUseCase openFundingCall;
+    private LaunchFundingCallUseCase launchFundingCall;
 
     @MockitoBean
     private CorrectFundingCallUseCase correctFundingCall;
 
     @Nested
-    @DisplayName("Opening a funding call")
-    class Opening {
+    @DisplayName("Launching a funding call")
+    class Launching {
 
         private static final Instant NEW_CALL_OPENS_AT = Instant.parse("2026-12-01T08:00:00Z");
         private static final Instant NEW_CALL_CLOSES_AT = Instant.parse("2027-03-31T22:00:00Z");
 
-        private final OpenFundingCallCommand command = new OpenFundingCallCommand(
+        private final LaunchFundingCallCommand command = new LaunchFundingCallCommand(
                 new FundingCallReference("GRN-2027"),
                 new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
                 new LocalizedText(
@@ -83,10 +83,10 @@ class FundingCallControllerTest {
                 actor(Role.PROGRAMME_MANAGER));
 
         @Test
-        @DisplayName("opens a call and answers 201 with its location and the stored call")
-        void opensACallAndAnswers201WithItsLocationAndTheStoredCall() {
+        @DisplayName("launches a call and answers 201 with its location and the stored call")
+        void launchesACallAndAnswers201WithItsLocationAndTheStoredCall() {
             // given
-            FundingCall opened = FundingCall.restore(
+            FundingCall launched = FundingCall.restore(
                     FundingCallId.generate(),
                     new FundingCallReference("GRN-2027"),
                     FundingCallAnnouncement.of(command.title(), command.purpose(), command.conditions()),
@@ -94,12 +94,12 @@ class FundingCallControllerTest {
                     BudgetEnvelope.unspent(euros("80000.00"), euros("20000.00")),
                     0,
                     Instant.parse("2026-11-21T10:00:00Z"));
-            given(openFundingCall.open(command)).willReturn(opened.id());
-            given(getFundingCall.get(new GetFundingCallQuery(opened.id(), actor(Role.PROGRAMME_MANAGER))))
-                    .willReturn(opened);
+            given(launchFundingCall.launch(command)).willReturn(launched.id());
+            given(getFundingCall.get(new GetFundingCallQuery(launched.id(), actor(Role.PROGRAMME_MANAGER))))
+                    .willReturn(launched);
 
             // when
-            MvcTestResult result = open("GRN-2027", NEW_CALL_CLOSES_AT);
+            MvcTestResult result = launch("GRN-2027", NEW_CALL_CLOSES_AT);
 
             // then
             assertThat(result).hasStatus(HttpStatus.CREATED);
@@ -108,7 +108,7 @@ class FundingCallControllerTest {
                     .hasValue(
                             "Location",
                             "http://localhost/api/v1/fundingCalls/"
-                                    + opened.id().value());
+                                    + launched.id().value());
             assertThat(result)
                     .bodyJson()
                     .extractingPath("$.reference")
@@ -126,7 +126,7 @@ class FundingCallControllerTest {
         @DisplayName("returns 400 submissionPeriodClosesBeforeOpening without calling the use case")
         void returns400WhenTheCallClosesBeforeItOpens() {
             // when
-            MvcTestResult result = open("GRN-2027", NEW_CALL_OPENS_AT.minusSeconds(1));
+            MvcTestResult result = launch("GRN-2027", NEW_CALL_OPENS_AT.minusSeconds(1));
 
             // then
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
@@ -135,14 +135,14 @@ class FundingCallControllerTest {
                     .extractingPath("$.type")
                     .asString()
                     .isEqualTo("urn:problem-type:civicgrant:submissionPeriodClosesBeforeOpening");
-            then(openFundingCall).shouldHaveNoInteractions();
+            then(launchFundingCall).shouldHaveNoInteractions();
         }
 
         @Test
         @DisplayName("returns 400 badRequest for a reference in lower case, which the contract refuses")
         void returns400BadRequestForAReferenceInLowerCase() {
             // when
-            MvcTestResult result = open("grn-2027", NEW_CALL_CLOSES_AT);
+            MvcTestResult result = launch("grn-2027", NEW_CALL_CLOSES_AT);
 
             // then
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
@@ -151,14 +151,14 @@ class FundingCallControllerTest {
                     .extractingPath("$.type")
                     .asString()
                     .isEqualTo("urn:problem-type:belgif:badRequest");
-            then(openFundingCall).shouldHaveNoInteractions();
+            then(launchFundingCall).shouldHaveNoInteractions();
         }
 
         @Test
         @DisplayName("returns 400 fundingCallReferenceInvalid for a double hyphen, without calling the use case")
         void returns400ForAReferenceWithADoubleHyphen() {
             // when
-            MvcTestResult result = open("GRN--2027", NEW_CALL_CLOSES_AT);
+            MvcTestResult result = launch("GRN--2027", NEW_CALL_CLOSES_AT);
 
             // then
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
@@ -167,10 +167,10 @@ class FundingCallControllerTest {
                     .extractingPath("$.type")
                     .asString()
                     .isEqualTo("urn:problem-type:civicgrant:fundingCallReferenceInvalid");
-            then(openFundingCall).shouldHaveNoInteractions();
+            then(launchFundingCall).shouldHaveNoInteractions();
         }
 
-        private MvcTestResult open(String reference, Instant closesAt) {
+        private MvcTestResult launch(String reference, Instant closesAt) {
             return mvc.post()
                     .uri("/api/v1/fundingCalls")
                     .with(accessToken(Role.PROGRAMME_MANAGER))

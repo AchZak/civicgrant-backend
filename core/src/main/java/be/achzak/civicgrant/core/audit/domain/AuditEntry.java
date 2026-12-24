@@ -5,7 +5,7 @@ import be.achzak.civicgrant.core.common.domain.event.DomainEvent;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallEvent;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
 import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationApproved;
@@ -52,12 +52,16 @@ public record AuditEntry(
     public static Optional<AuditEntry> from(FundingCallEvent event) {
         AuditSubject subject = new AuditSubject.FundingCall(event.fundingCallId());
         return switch (event) {
-            case FundingCallOpened opened ->
+            case FundingCallLaunched launched ->
                 Optional.of(entry(
                         subject,
-                        opened,
-                        AuditAction.FUNDING_CALL_OPENED,
-                        Map.of("reference", opened.reference().value(), "totalBudget", amount(opened.totalBudget()))));
+                        launched,
+                        AuditAction.FUNDING_CALL_LAUNCHED,
+                        Map.of(
+                                "reference",
+                                launched.reference().value(),
+                                "totalBudget",
+                                amount(launched.totalBudget()))));
             case FundingCallCorrected corrected ->
                 Optional.of(entry(
                         subject,

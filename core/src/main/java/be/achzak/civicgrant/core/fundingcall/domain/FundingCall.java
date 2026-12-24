@@ -12,7 +12,7 @@ import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallEvent;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,20 +46,20 @@ public final class FundingCall {
         this.createdAt = createdAt;
     }
 
-    public static FundingCall create(
+    public static FundingCall launch(
             FundingCallReference reference,
             FundingCallAnnouncement announcement,
             SubmissionPeriod submissionPeriod,
             Money totalBudget,
             Money capPerApplication,
-            Actor openedBy,
+            Actor launchedBy,
             Instant now) {
         ensureStillCloses(submissionPeriod, now);
         BudgetEnvelope budget = BudgetEnvelope.unspent(totalBudget, capPerApplication);
         FundingCall fundingCall =
                 new FundingCall(FundingCallId.generate(), reference, announcement, submissionPeriod, budget, 0, now);
         fundingCall.events.add(
-                new FundingCallOpened(fundingCall.id, fundingCall.reference, budget.total(), openedBy.id(), now));
+                new FundingCallLaunched(fundingCall.id, fundingCall.reference, budget.total(), launchedBy.id(), now));
         return fundingCall;
     }
 

@@ -13,7 +13,7 @@ import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallEvent;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
 import java.time.Duration;
 import java.time.Instant;
@@ -110,11 +110,11 @@ class FundingCallTest {
     }
 
     @Nested
-    @DisplayName("Opening a call")
-    class Create {
+    @DisplayName("Launching a call")
+    class Launch {
 
-        // The aggregate only records who opened the call; the use case checks the role.
-        private static final Actor OPENED_BY = actor("programme-manager-1");
+        // The aggregate only records who launched the call; the use case checks the role.
+        private static final Actor LAUNCHED_BY = actor("programme-manager-1");
         private static final FundingCallReference REFERENCE = new FundingCallReference("GRN-2027");
         private static final FundingCallAnnouncement ANNOUNCEMENT = FundingCallAnnouncement.of(
                 new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
@@ -124,16 +124,16 @@ class FundingCallTest {
         private static final SubmissionPeriod PERIOD =
                 new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120)));
 
-        private static FundingCall open(SubmissionPeriod period) {
-            return FundingCall.create(
-                    REFERENCE, ANNOUNCEMENT, period, euros("80000.00"), euros("20000.00"), OPENED_BY, NOW);
+        private static FundingCall launch(SubmissionPeriod period) {
+            return FundingCall.launch(
+                    REFERENCE, ANNOUNCEMENT, period, euros("80000.00"), euros("20000.00"), LAUNCHED_BY, NOW);
         }
 
         @Test
-        @DisplayName("opens an unspent call, stored for the first time, with its announcement")
-        void opensAnUnspentCallWithItsAnnouncement() {
+        @DisplayName("launches an unspent call, stored for the first time, with its announcement")
+        void launchesAnUnspentCallWithItsAnnouncement() {
             // when
-            FundingCall call = open(PERIOD);
+            FundingCall call = launch(PERIOD);
 
             // then
             assertThat(call)
@@ -158,38 +158,38 @@ class FundingCallTest {
         }
 
         @Test
-        @DisplayName("records FundingCallOpened with the reference, the total budget, the actor and the moment")
-        void recordsFundingCallOpened() {
+        @DisplayName("records FundingCallLaunched with the reference, the total budget, the actor and the moment")
+        void recordsFundingCallLaunched() {
             // when
-            FundingCall call = open(PERIOD);
+            FundingCall call = launch(PERIOD);
 
             // then
             assertThat(call.pullEvents())
                     .containsExactly(
-                            new FundingCallOpened(call.id(), REFERENCE, euros("80000.00"), OPENED_BY.id(), NOW));
+                            new FundingCallLaunched(call.id(), REFERENCE, euros("80000.00"), LAUNCHED_BY.id(), NOW));
         }
 
         @Test
-        @DisplayName("allows a call that is open from the moment it's created")
-        void allowsCallThatIsOpenFromTheMomentItsCreated() {
+        @DisplayName("allows a call that is open from the moment it's launched")
+        void allowsCallThatIsOpenFromTheMomentItsLaunched() {
             // given
             SubmissionPeriod openNow = new SubmissionPeriod(NOW.minus(Duration.ofDays(1)), NOW.plusSeconds(1));
 
             // when
-            FundingCall call = open(openNow);
+            FundingCall call = launch(openNow);
 
             // then
             assertThat(call.isOpenAt(NOW)).isTrue();
         }
 
         @Test
-        @DisplayName("rejects a call that closes at the moment it's opened")
-        void rejectsCallThatClosesAtTheMomentItsOpened() {
+        @DisplayName("rejects a call that closes at the moment it's launched")
+        void rejectsCallThatClosesAtTheMomentItsLaunched() {
             // given
             SubmissionPeriod closingNow = new SubmissionPeriod(NOW.minus(Duration.ofDays(30)), NOW);
 
             // when
-            Throwable thrown = catchThrowable(() -> open(closingNow));
+            Throwable thrown = catchThrowable(() -> launch(closingNow));
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("FUNDING_CALL_ALREADY_CLOSED");
@@ -199,8 +199,8 @@ class FundingCallTest {
         @DisplayName("rejects a cap per application above the total budget")
         void rejectsCapPerApplicationAboveTheTotalBudget() {
             // when
-            Throwable thrown = catchThrowable(() -> FundingCall.create(
-                    REFERENCE, ANNOUNCEMENT, PERIOD, euros("20000.00"), euros("20000.01"), OPENED_BY, NOW));
+            Throwable thrown = catchThrowable(() -> FundingCall.launch(
+                    REFERENCE, ANNOUNCEMENT, PERIOD, euros("20000.00"), euros("20000.01"), LAUNCHED_BY, NOW));
 
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("CAP_PER_APPLICATION_EXCEEDS_BUDGET");

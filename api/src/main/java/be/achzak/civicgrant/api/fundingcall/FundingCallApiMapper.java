@@ -8,8 +8,8 @@ import be.achzak.civicgrant.api.generated.model.FundingCallDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallPageDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallStatusDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallSummaryDto;
+import be.achzak.civicgrant.api.generated.model.LaunchFundingCallRequestDto;
 import be.achzak.civicgrant.api.generated.model.LocalizedTextDto;
-import be.achzak.civicgrant.api.generated.model.OpenFundingCallRequestDto;
 import be.achzak.civicgrant.api.paging.PageLinks;
 import be.achzak.civicgrant.core.common.application.paging.Page;
 import be.achzak.civicgrant.core.common.application.paging.PageRequest;
@@ -17,7 +17,7 @@ import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.LaunchFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.search.FundingCallSummary;
 import be.achzak.civicgrant.core.fundingcall.domain.EligibilityCondition;
@@ -36,8 +36,8 @@ final class FundingCallApiMapper {
 
     private FundingCallApiMapper() {}
 
-    static OpenFundingCallCommand toCommand(OpenFundingCallRequestDto request, Actor actor) {
-        return new OpenFundingCallCommand(
+    static LaunchFundingCallCommand toCommand(LaunchFundingCallRequestDto request, Actor actor) {
+        return new LaunchFundingCallCommand(
                 FundingCallReference.parse(request.getReference()),
                 toDomain(request.getTitle()),
                 toDomain(request.getPurpose()),

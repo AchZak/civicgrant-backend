@@ -4,7 +4,7 @@ import be.achzak.civicgrant.core.common.domain.event.DomainEvent;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 
 public sealed interface FundingCallEvent extends DomainEvent
-        permits FundingCallOpened, FundingCallCorrected, GrantCommitted {
+        permits FundingCallLaunched, FundingCallCorrected, GrantCommitted {
 
     FundingCallId fundingCallId();
 }

@@ -31,12 +31,12 @@ import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.LaunchFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.InMemoryFundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.application.service.CorrectFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.application.service.GetFundingCallService;
-import be.achzak.civicgrant.core.fundingcall.application.service.OpenFundingCallService;
+import be.achzak.civicgrant.core.fundingcall.application.service.LaunchFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.application.service.SearchFundingCallsService;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
@@ -125,10 +125,10 @@ class UseCaseAccessTest {
 
     private static final List<UseCase> USE_CASES = List.of(
             useCase(
-                    "open a funding call",
+                    "launch a funding call",
                     EnumSet.of(PROGRAMME_MANAGER),
-                    actor -> new OpenFundingCallService(fundingCalls(), events(), CLOCK)
-                            .open(new OpenFundingCallCommand(
+                    actor -> new LaunchFundingCallService(fundingCalls(), events(), CLOCK)
+                            .launch(new LaunchFundingCallCommand(
                                     new FundingCallReference("GRN-2027"),
                                     new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
                                     new LocalizedText("Groene daken.", "Des toitures vertes."),

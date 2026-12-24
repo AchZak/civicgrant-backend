@@ -5,7 +5,7 @@ import be.achzak.civicgrant.api.generated.model.CorrectFundingCallRequestDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallPageDto;
 import be.achzak.civicgrant.api.generated.model.FundingCallStatusDto;
-import be.achzak.civicgrant.api.generated.model.OpenFundingCallRequestDto;
+import be.achzak.civicgrant.api.generated.model.LaunchFundingCallRequestDto;
 import be.achzak.civicgrant.api.paging.PageLinks;
 import be.achzak.civicgrant.api.security.CurrentActor;
 import be.achzak.civicgrant.core.common.application.paging.Page;
@@ -13,7 +13,7 @@ import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallUseCase;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallUseCase;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.LaunchFundingCallUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsUseCase;
 import be.achzak.civicgrant.core.fundingcall.application.search.FundingCallSummary;
@@ -33,16 +33,16 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RequiredArgsConstructor
 class FundingCallController implements FundingCallsApi {
 
-    private final OpenFundingCallUseCase openFundingCall;
+    private final LaunchFundingCallUseCase launchFundingCall;
     private final CorrectFundingCallUseCase correctFundingCall;
     private final SearchFundingCallsUseCase searchFundingCalls;
     private final GetFundingCallUseCase getFundingCall;
     private final CurrentActor currentActor;
 
     @Override
-    public ResponseEntity<FundingCallDto> openFundingCall(OpenFundingCallRequestDto request) {
+    public ResponseEntity<FundingCallDto> launchFundingCall(LaunchFundingCallRequestDto request) {
         Actor actor = currentActor.get();
-        FundingCallId id = openFundingCall.open(FundingCallApiMapper.toCommand(request, actor));
+        FundingCallId id = launchFundingCall.launch(FundingCallApiMapper.toCommand(request, actor));
         return ResponseEntity.created(locationOf(id)).body(read(id, actor));
     }
 

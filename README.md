@@ -21,7 +21,7 @@ One application from start to finish, in the frontend: the applicant submits it,
 
 ## How it works
 
-A programme manager opens a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date. The call says what the money is for and lists the conditions an application must meet.
+A programme manager launches a funding call, for example "Neighbourhood Projects 2026", with a budget of 50,000 euros, a maximum of 15,000 euros per application and a closing date. The call says what the money is for and lists the conditions an application must meet.
 
 1. An organisation creates an application in Dutch or French, attaches a PDF and submits it before the deadline.
 2. A civil servant checks each of the call's conditions, writes an assessment and proposes an amount. When something is missing, they first ask the applicant for it and give a date to reply by.
@@ -37,13 +37,13 @@ Applications are evaluated one by one as they come in (rolling evaluation). Good
 | Applicant | Create, edit and submit their own applications, upload documents, answer an assessor's question, follow progress |
 | Assessor | See submitted applications, ask the applicant for missing information, record an assessment |
 | Decision maker | Approve or reject assessed applications |
-| Programme manager | Open funding calls, with their purpose, conditions, dates and budget, correct them until they open, and follow them before, during and after their submission period |
+| Programme manager | Launch funding calls, with their purpose, conditions, dates and budget, correct them until they open, and follow them before, during and after their submission period |
 
 Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGrant keeps no accounts and no passwords, only each user's Entra object id next to the data they own, so there's no registration step. Staff get an account in the administration's tenant and a role from an administrator, which is how workforce applications usually work, and a user without a role gets no token at all. Applicants are a deliberate simplification: here they're users of the same tenant, given the Applicant role by an administrator. A real portal would let citizens sign in on their own, through the Federal Authentication Service (eID, itsme) or a Microsoft Entra External ID tenant with self-service sign-up, where every signed-in citizen is an applicant and only staff need a role.
 
 ## Business rules
 
-- A funding call has a unique reference of capitals, digits and hyphens. It closes after it opens and can't be opened once its closing date has passed. Its cap per application is above zero and at most its total budget.
+- A funding call has a unique reference of capitals, digits and hyphens. It closes after it opens and can't be launched once its closing date has passed. Its cap per application is above zero and at most its total budget.
 - A funding call says what it's for and has one to ten conditions an application must meet, all in Dutch and French. Conditions are sentences rather than an enum, because it takes a person to tell whether one is met and every call brings its own.
 - A funding call can be corrected until it opens, except for its reference. From then on people apply on its terms, so they no longer change.
 - The enterprise number (KBO/BCE) must be valid, including its mod-97 checksum.

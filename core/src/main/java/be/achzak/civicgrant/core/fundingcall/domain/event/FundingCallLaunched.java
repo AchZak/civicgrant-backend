@@ -6,7 +6,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import java.time.Instant;
 
-public record FundingCallOpened(
+public record FundingCallLaunched(
         FundingCallId fundingCallId,
         FundingCallReference reference,
         Money totalBudget,

@@ -8,7 +8,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import java.util.List;
 
-public record OpenFundingCallCommand(
+public record LaunchFundingCallCommand(
         FundingCallReference reference,
         LocalizedText title,
         LocalizedText purpose,

@@ -15,7 +15,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCallAnnouncement;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.GrantApplicationRepository;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
@@ -103,7 +103,7 @@ class AuditTrailPersistenceAdapterTest {
         void storesAnEntryOnItsFundingCall() {
             // given
             FundingCallId call = storeFundingCall();
-            AuditEntry entry = AuditEntry.from(new FundingCallOpened(
+            AuditEntry entry = AuditEntry.from(new FundingCallLaunched(
                             call,
                             new FundingCallReference("GRN-2027"),
                             euros("80000.00"),
@@ -118,7 +118,7 @@ class AuditTrailPersistenceAdapterTest {
             // then
             assertThat(storedEvents())
                     .containsExactly(new StoredEvent(
-                            null, null, call.value(), "FUNDING_CALL_OPENED", "programme-manager-1", NOW));
+                            null, null, call.value(), "FUNDING_CALL_LAUNCHED", "programme-manager-1", NOW));
             assertThat(storedDetails())
                     .containsExactlyInAnyOrderElementsOf(entry.details().entrySet());
         }
@@ -130,7 +130,7 @@ class AuditTrailPersistenceAdapterTest {
             Throwable thrown = catchThrowable(() -> jdbc.sql("""
                             INSERT INTO civicgrant.audit_event
                                 (grant_application_id, funding_call_id, event_type, actor_oid, occurred_at, details)
-                            VALUES (:application, :call, 'FUNDING_CALL_OPENED', 'programme-manager-1', now(), '{}'::jsonb)
+                            VALUES (:application, :call, 'FUNDING_CALL_LAUNCHED', 'programme-manager-1', now(), '{}'::jsonb)
                             """)
                     .param("application", UUID.randomUUID())
                     .param("call", UUID.randomUUID())
