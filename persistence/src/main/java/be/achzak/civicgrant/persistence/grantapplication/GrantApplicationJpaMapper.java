@@ -4,7 +4,6 @@ import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
@@ -54,21 +53,6 @@ final class GrantApplicationJpaMapper {
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
                 entity.getVersion()));
-    }
-
-    static ApplicationSummary toSummary(GrantApplicationSummaryRow row) {
-        return new ApplicationSummary(
-                new ApplicationId(row.id()),
-                new ApplicationReference(row.reference()),
-                new FundingCallId(row.fundingCallId()),
-                new OrganisationId(row.organisationId()),
-                row.organisationName(),
-                row.status(),
-                row.projectTitle(),
-                new Money(row.requestedAmount()),
-                row.submittedAt(),
-                row.replyBy(),
-                row.updatedAt());
     }
 
     static GrantApplicationJpaEntity toEntity(GrantApplication application) {

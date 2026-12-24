@@ -7,7 +7,9 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 import be.achzak.civicgrant.core.common.application.cqs.Command;
 import be.achzak.civicgrant.core.common.application.cqs.Query;
+import be.achzak.civicgrant.core.common.application.paging.Page;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
+import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget.MethodCallTarget;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -22,6 +24,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.metamodel.StaticMetamodel;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -142,6 +145,22 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule outbound_ports_are_interfaces =
             classes().that().resideInAPackage(OUTBOUND_PORTS).should().beInterfaces();
+
+    @ArchTest
+    static final ArchRule repositories_leave_searches_to_a_port_of_their_own = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .resideInAPackage(OUTBOUND_PORTS)
+            .and()
+            .areDeclaredInClassesThat()
+            .haveSimpleNameEndingWith("Repository")
+            .and()
+            .areDeclaredInClassesThat()
+            .doNotBelongToAnyOf(FundingCallRepository.class)
+            .should()
+            .notHaveRawReturnType(DescribedPredicate.describe(
+                    "a collection or a page",
+                    type -> type.isAssignableTo(Collection.class) || type.isAssignableTo(Page.class)));
 
     // Top-level only: javac puts an enum switch's lookup table in a synthetic nested class.
     @ArchTest

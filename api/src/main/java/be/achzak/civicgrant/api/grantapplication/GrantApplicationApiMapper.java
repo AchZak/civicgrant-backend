@@ -11,6 +11,8 @@ import be.achzak.civicgrant.api.generated.model.CreateApplicationRequestDto;
 import be.achzak.civicgrant.api.generated.model.LanguageDto;
 import be.achzak.civicgrant.api.generated.model.ProjectProposalDto;
 import be.achzak.civicgrant.api.generated.model.SubmissionDto;
+import be.achzak.civicgrant.core.common.application.paging.Page;
+import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
@@ -18,7 +20,6 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.CreateAppl
 import be.achzak.civicgrant.core.grantapplication.application.port.in.EditApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
@@ -64,7 +65,8 @@ final class GrantApplicationApiMapper {
                         .map(dto -> ApplicationStatus.valueOf(dto.name()))
                         .collect(Collectors.toUnmodifiableSet());
         Set<FundingCallId> fundingCalls = fundingCallId == null ? Set.of() : Set.of(new FundingCallId(fundingCallId));
-        return new SearchApplicationsQuery(statuses, fundingCalls, toDomain(sort), page, pageSize, actor);
+        return new SearchApplicationsQuery(
+                statuses, fundingCalls, toDomain(sort), new PageRequest(page, pageSize), actor);
     }
 
     private static ApplicationOrder toDomain(ApplicationSortDto sort) {
@@ -101,7 +103,7 @@ final class GrantApplicationApiMapper {
         return dto;
     }
 
-    static ApplicationPageDto toDto(ApplicationPage page, IntFunction<URI> linkToPage) {
+    static ApplicationPageDto toDto(Page<ApplicationSummary> page, IntFunction<URI> linkToPage) {
         ApplicationPageDto dto = new ApplicationPageDto(
                 page.items().stream().map(GrantApplicationApiMapper::toDto).toList(),
                 page.page(),

@@ -22,6 +22,8 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import be.achzak.civicgrant.core.audit.application.port.in.ListApplicationHistoryQuery;
 import be.achzak.civicgrant.core.audit.application.port.out.InMemoryAuditTrail;
 import be.achzak.civicgrant.core.audit.application.service.ListApplicationHistoryService;
+import be.achzak.civicgrant.core.common.application.paging.Page;
+import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.application.port.out.RecordingDomainEventPublisher;
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.ForbiddenException;
@@ -56,9 +58,9 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInf
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryApplicationReferenceSequence;
+import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryApplicationSearch;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryDocumentStorage;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryGrantApplicationRepository;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.application.service.ApproveApplicationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.AttachDocumentService;
@@ -216,8 +218,9 @@ class UseCaseAccessTest {
             useCase(
                     "search applications",
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
-                    actor -> new SearchApplicationsService(applications())
-                            .search(new SearchApplicationsQuery(Set.of(), Set.of(), LAST_CHANGED_FIRST, 1, 20, actor))),
+                    actor -> new SearchApplicationsService(new InMemoryApplicationSearch())
+                            .search(new SearchApplicationsQuery(
+                                    Set.of(), Set.of(), LAST_CHANGED_FIRST, new PageRequest(1, 20), actor))),
             useCase(
                     "get a document",
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
@@ -364,11 +367,11 @@ class UseCaseAccessTest {
                     .withApplicant(anotherApplicant().id())
                     .build();
             SearchApplicationsService service =
-                    new SearchApplicationsService(new InMemoryGrantApplicationRepository(mine, someoneElses));
+                    new SearchApplicationsService(new InMemoryApplicationSearch(mine, someoneElses));
 
             // when
-            ApplicationPage page = service.search(
-                    new SearchApplicationsQuery(Set.of(), Set.of(), LAST_CHANGED_FIRST, 1, 20, anApplicant()));
+            Page<ApplicationSummary> page = service.search(new SearchApplicationsQuery(
+                    Set.of(), Set.of(), LAST_CHANGED_FIRST, new PageRequest(1, 20), anApplicant()));
 
             // then
             assertThat(page.items()).extracting(ApplicationSummary::id).containsExactly(mine.id());

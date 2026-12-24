@@ -16,6 +16,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import be.achzak.civicgrant.api.security.ApiWebMvcTest;
+import be.achzak.civicgrant.core.common.application.paging.Page;
+import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.domain.error.ErrorCode;
 import be.achzak.civicgrant.core.common.domain.error.NotFoundException;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
@@ -29,7 +31,6 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.GetApplica
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
@@ -301,10 +302,9 @@ class GrantApplicationControllerTest {
                             Set.of(ApplicationStatus.SUBMITTED, ApplicationStatus.INFORMATION_REQUESTED),
                             Set.of(FUNDING_CALL_ID),
                             ApplicationOrder.FIRST_SUBMITTED_FIRST,
-                            2,
-                            2,
+                            new PageRequest(2, 2),
                             actor(Role.ASSESSOR))))
-                    .willReturn(new ApplicationPage(List.of(aSummary()), 2, 2, 5));
+                    .willReturn(new Page<>(List.of(aSummary()), 2, 2, 5));
             String filtered =
                     "http://localhost/api/v1/applications?status=SUBMITTED&status=INFORMATION_REQUESTED&fundingCallId="
                             + FUNDING_CALL_ID.value() + "&sort=submittedAt";
@@ -362,8 +362,12 @@ class GrantApplicationControllerTest {
         void listsTheLastChangedFirstOnPageOneOfTwentyByDefaultAndLeavesOutPrevAndNextOnASinglePage() {
             // given
             given(searchApplications.search(new SearchApplicationsQuery(
-                            Set.of(), Set.of(), ApplicationOrder.LAST_CHANGED_FIRST, 1, 20, actor(Role.APPLICANT))))
-                    .willReturn(new ApplicationPage(List.of(aSummary()), 1, 20, 1));
+                            Set.of(),
+                            Set.of(),
+                            ApplicationOrder.LAST_CHANGED_FIRST,
+                            new PageRequest(1, 20),
+                            actor(Role.APPLICANT))))
+                    .willReturn(new Page<>(List.of(aSummary()), 1, 20, 1));
 
             // when
             MvcTestResult result = mvc.get()
@@ -387,8 +391,12 @@ class GrantApplicationControllerTest {
         void leavesOutNextOnALastPageThatIsExactlyFull() {
             // given
             given(searchApplications.search(new SearchApplicationsQuery(
-                            Set.of(), Set.of(), ApplicationOrder.LAST_CHANGED_FIRST, 2, 2, actor(Role.APPLICANT))))
-                    .willReturn(new ApplicationPage(List.of(aSummary(), aSummary()), 2, 2, 4));
+                            Set.of(),
+                            Set.of(),
+                            ApplicationOrder.LAST_CHANGED_FIRST,
+                            new PageRequest(2, 2),
+                            actor(Role.APPLICANT))))
+                    .willReturn(new Page<>(List.of(aSummary(), aSummary()), 2, 2, 4));
 
             // when
             MvcTestResult result = mvc.get()
