@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.yaml.snakeyaml.Yaml;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayName("Notification delivery")
@@ -61,6 +62,21 @@ class NotificationDeliveryTest {
                             .contains("https://civicgrant.test/applications/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")
                             .doesNotContain("{");
                 });
+    }
+
+    @Test
+    @DisplayName("reads every kind and language the contract names, and no other")
+    void readsExactlyTheContractsKindsAndLanguages() throws IOException {
+        // when
+        JsonNode properties = contractAt("/components/schemas/ApplicantNotification/properties");
+
+        // then
+        assertThat(NotificationMessage.Kind.values())
+                .extracting(Enum::name)
+                .containsExactlyInAnyOrder(JSON.treeToValue(properties.at("/kind/enum"), String[].class));
+        assertThat(NotificationMessage.Language.values())
+                .extracting(Enum::name)
+                .containsExactlyInAnyOrder(JSON.treeToValue(properties.at("/language/enum"), String[].class));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -143,9 +159,13 @@ class NotificationDeliveryTest {
     }
 
     private static byte[] theContractsExample() throws IOException {
+        return JSON.writeValueAsBytes(contractAt("/components/messages/ApplicantNotification/examples/0/payload"));
+    }
+
+    private static JsonNode contractAt(String pointer) throws IOException {
         try (Reader contract = Files.newBufferedReader(CONTRACT)) {
-            return JSON.writeValueAsBytes(JSON.valueToTree(new Yaml().load(contract))
-                    .at("/components/messages/ApplicantNotification/examples/0/payload"));
+            JsonNode document = JSON.valueToTree(new Yaml().load(contract));
+            return document.at(pointer);
         }
     }
 }

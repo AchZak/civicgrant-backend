@@ -72,10 +72,29 @@ class AzureServiceBusNotificationPublisherTest {
         assertThat(json.readTree(message.getBody().toBytes())).isEqualTo(theContractsExample());
     }
 
+    @Test
+    @DisplayName("sends every kind and language the contract names, and no other")
+    void sendsExactlyTheContractsKindsAndLanguages() throws IOException {
+        // when
+        JsonNode properties = contractAt("/components/schemas/ApplicantNotification/properties");
+
+        // then
+        assertThat(NotificationKind.values())
+                .extracting(Enum::name)
+                .containsExactlyInAnyOrder(json.treeToValue(properties.at("/kind/enum"), String[].class));
+        assertThat(Language.values())
+                .extracting(Enum::name)
+                .containsExactlyInAnyOrder(json.treeToValue(properties.at("/language/enum"), String[].class));
+    }
+
     private JsonNode theContractsExample() throws IOException {
+        return contractAt("/components/messages/ApplicantNotification/examples/0/payload");
+    }
+
+    private JsonNode contractAt(String pointer) throws IOException {
         try (Reader contract = Files.newBufferedReader(CONTRACT)) {
             JsonNode document = json.valueToTree(new Yaml().load(contract));
-            return document.at("/components/messages/ApplicantNotification/examples/0/payload");
+            return document.at(pointer);
         }
     }
 
