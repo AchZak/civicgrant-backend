@@ -119,7 +119,8 @@ If you only have a few minutes, these files show how the pieces fit:
 - [ApproveApplicationService](core/src/main/java/be/achzak/civicgrant/core/grantapplication/application/service/ApproveApplicationService.java): a use case from start to end. It checks the role, changes two aggregates in one transaction so the budget can't be overspent, saves, then publishes the events.
 - [ArchitectureTest](app/src/test/java/be/achzak/civicgrant/ArchitectureTest.java): the conventions above as rules that fail the build, including that every use case checks the actor's role.
 - [GrantApplicationLifecycleTest](core/src/test/java/be/achzak/civicgrant/core/grantapplication/domain/GrantApplicationLifecycleTest.java): the workflow as one test. Every action is tried in every status: it moves the application on where the lifecycle allows it and is refused everywhere else.
-- [GrantApplicationPersistenceAdapter](persistence/src/main/java/be/achzak/civicgrant/persistence/grantapplication/GrantApplicationPersistenceAdapter.java): optimistic locking that turns a lost race into a 409, and the paged search.
+- [GrantApplicationPersistenceAdapter](persistence/src/main/java/be/achzak/civicgrant/persistence/grantapplication/GrantApplicationPersistenceAdapter.java): optimistic locking that turns a lost race into a 409.
+- [ApplicationSearchPersistenceAdapter](persistence/src/main/java/be/achzak/civicgrant/persistence/grantapplication/ApplicationSearchPersistenceAdapter.java) and [FundingCallSearchPersistenceAdapter](persistence/src/main/java/be/achzak/civicgrant/persistence/fundingcall/FundingCallSearchPersistenceAdapter.java): lists filtered, sorted and paged in PostgreSQL, behind ports of their own.
 - [DomainProblemHandler](api/src/main/java/be/achzak/civicgrant/api/error/DomainProblemHandler.java): how domain exceptions become Belgif problems, in one exhaustive switch.
 - [openapi.yaml](api/src/main/openapi/openapi.yaml): the contract the controllers implement.
 
