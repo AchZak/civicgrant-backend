@@ -1,6 +1,6 @@
 extension microsoftGraphV1
 
-@description('Environment name: tst, acc or prd.')
+@description('Environment name: tst or prd.')
 param environmentName string
 
 @description('Where Entra may send the user back after sign-in and sign-out: the frontend\'s base URL per language, with its trailing slash.')

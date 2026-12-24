@@ -1,4 +1,4 @@
-@description('Environment name: tst, acc or prd. Part of the rule names.')
+@description('Environment name: tst or prd. Part of the rule names.')
 param environmentName string
 
 @description('Tags applied to the alert rules.')

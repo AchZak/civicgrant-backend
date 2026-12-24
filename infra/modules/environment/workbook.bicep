@@ -1,4 +1,4 @@
-@description('Environment name: tst, acc or prd. Shown in the workbook\'s title.')
+@description('Environment name: tst or prd. Shown in the workbook\'s title.')
 param environmentName string
 
 @description('Azure region of the workbook.')
