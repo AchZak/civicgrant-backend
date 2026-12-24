@@ -59,6 +59,18 @@ az deployment group what-if --resource-group rg-civicgrant-tst --parameters infr
 
 Lint each entry point the same way. The tst what-if needs the variables `environment.tst.bicepparam` reads, exported in your shell. `entra.bicep` has no what-if, because Azure can't preview Microsoft Graph resources: review the diff, deploy, then check the result with `az ad app show`.
 
+## Choices
+
+The guardrails, the identities and scaling to zero are explained in the [main README](../README.md#decisions). These choices only concern the infrastructure.
+
+**Bicep, not Terraform.** Everything here runs on Azure and in its Entra tenant, and Terraform's strength is spanning several platforms. Bicep keeps no state file: Azure Resource Manager is the record of what's deployed, so there's nothing to store, lock or secure. Deployment Stacks add what a template alone can't do: they remove what the templates no longer declare, and in production they stop anyone from changing or deleting a resource outside the pipeline, where Terraform would only notice at its next plan. The Entra registrations come from Bicep too, through the Microsoft Graph extension.
+
+**One subscription for every environment.** A company would usually give production its own. Here that would mostly double the fixed costs: the free services cover one small PostgreSQL server for a year, and a second would cost about 18 dollars a month, more than three times the budget. So the registry, the PostgreSQL server, the storage account and the Service Bus namespace are shared, and each environment gets its own database, container and queue inside them, which only its identities may use. Everything else sits in the environment's own resource group. Production's Deployment Stack also denies every change made outside the pipeline, Owners included.
+
+**A release is a commit.** Nothing here is published for others to install, so a version number for the application would only be a second name for a commit. A release to production is a develop commit merged into main: the pipeline checks that test ran that commit, then deploys the images its run built, by digest, so production runs the same bytes. The release run writes the commit and both digests into its summary, and each image carries its commit as a label. The API contract is the exception, because the frontend builds against it: each version gets a tag that never moves.
+
+**The Application Insights Java agent, so no native image.** A GraalVM native image would start in well under a second, but Application Insights only accepts an Entra sign-in here, and Microsoft doesn't offer that for telemetry from native images. The agent has a cost too: it adds itself to the JVM's boot class path, so the JDK's AOT cache can't hold the application's classes. OpenTelemetry 2.32 avoids that, so the cache gets its try once an agent is built on it.
+
 ## Conventions
 
 - Names follow the Cloud Adoption Framework abbreviations: `rg-civicgrant-tst`, `ca-civicgrant-tst`. Names that must be globally unique get a `uniqueString` suffix.
