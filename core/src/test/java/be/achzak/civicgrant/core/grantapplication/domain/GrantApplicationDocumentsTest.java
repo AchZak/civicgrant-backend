@@ -21,6 +21,7 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import java.time.Instant;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,12 @@ class GrantApplicationDocumentsTest {
     private static final Instant NOW = Instant.parse("2026-04-15T10:00:00Z");
 
     private final FundingCall call = aFundingCall().build();
+
+    private static SupportingDocument[] supportingDocumentsUploadedAt(int count, Instant uploadedAt) {
+        return Stream.generate(() -> aSupportingDocumentUploadedAt(uploadedAt))
+                .limit(count)
+                .toArray(SupportingDocument[]::new);
+    }
 
     @Nested
     @DisplayName("Attaching and removing a document")
@@ -119,6 +126,40 @@ class GrantApplicationDocumentsTest {
         }
 
         @Test
+        @DisplayName("accepts a tenth document")
+        void acceptsATenthDocument() {
+            // given
+            GrantApplication application = aDraftApplication()
+                    .forCall(call)
+                    .withDocuments(supportingDocumentsUploadedAt(9, NOW))
+                    .build();
+
+            // when
+            application.attachDocument("begroting.pdf", PDF, aPdf(), call, anApplicant(), NOW);
+
+            // then
+            assertThat(application.documents()).hasSize(10);
+        }
+
+        @Test
+        @DisplayName("rejects an eleventh document")
+        void rejectsAnEleventhDocument() {
+            // given
+            GrantApplication application = aDraftApplication()
+                    .forCall(call)
+                    .withDocuments(supportingDocumentsUploadedAt(10, NOW))
+                    .build();
+
+            // when
+            Throwable thrown = catchThrowable(
+                    () -> application.attachDocument("begroting.pdf", PDF, aPdf(), call, anApplicant(), NOW));
+
+            // then
+            assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("TOO_MANY_DOCUMENTS");
+            assertThat(application.documents()).hasSize(10);
+        }
+
+        @Test
         @DisplayName("removes a document from a draft")
         void removesDocumentFromDraft() {
             // given
@@ -201,6 +242,39 @@ class GrantApplicationDocumentsTest {
 
             // then
             assertThat(application.documents()).containsExactly(document);
+        }
+
+        @Test
+        @DisplayName("attaches a document next to ten submitted ones")
+        void attachesADocumentNextToTenSubmittedOnes() {
+            // given
+            GrantApplication application = anApplicationAwaitingInformation()
+                    .forCall(call)
+                    .withDocuments(supportingDocumentsUploadedAt(10, SUBMITTED_AT))
+                    .build();
+
+            // when
+            application.attachDocument("statuten.pdf", "application/pdf", aPdf(), call, anApplicant(), NOW);
+
+            // then
+            assertThat(application.documents()).hasSize(11);
+        }
+
+        @Test
+        @DisplayName("rejects an eleventh document added since the question")
+        void rejectsAnEleventhDocumentAddedSinceTheQuestion() {
+            // given
+            GrantApplication application = anApplicationAwaitingInformation()
+                    .forCall(call)
+                    .withDocuments(supportingDocumentsUploadedAt(10, INFORMATION_REQUESTED_AT.plusSeconds(60)))
+                    .build();
+
+            // when
+            Throwable thrown = catchThrowable(() ->
+                    application.attachDocument("statuten.pdf", "application/pdf", aPdf(), call, anApplicant(), NOW));
+
+            // then
+            assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("TOO_MANY_DOCUMENTS");
         }
 
         @Test

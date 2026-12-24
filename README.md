@@ -52,9 +52,9 @@ Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGr
 - Once nothing is left of a call's budget, nobody can start, change or submit an application to it any more, even before its closing date. Drafts stay readable. Applications submitted before that are still assessed, and get a motivated rejection on the ground that the budget is exhausted.
 - Applications are handled in the order they were submitted, and one that waits for the applicant's answer keeps its place. The assessors' and decision makers' lists start with the longest waiting, but nothing blocks a later one: otherwise one question could hold up the whole call for 30 days. So a later application can be approved first, and take the last of the budget.
 - The requested amount can't exceed the call's per-application cap, or the total cost of the project.
-- An application needs at least one supporting document, a PDF of at most 10 MB, before it can be submitted.
+- An application needs one to ten supporting documents before it can be submitted, each a PDF of at most 10 MB.
 - An assessor can ask the applicant for missing information once per application: one question, with 7 to 30 days to reply.
-- The applicant replies with an answer and can add documents, even after the call has closed. The project proposal and the documents already submitted stay as they were.
+- The applicant replies with an answer and can add up to ten more documents, even after the call has closed. The project proposal and the documents already submitted stay as they were.
 - Once the reply date has passed, the application can be assessed without an answer. A late reply still counts as long as there's no assessment.
 - Applicants only see their own applications.
 - Status changes follow a fixed path: `DRAFT -> SUBMITTED -> ASSESSED -> APPROVED | REJECTED`. A question takes a submitted application to `INFORMATION_REQUESTED`, and the reply takes it back.

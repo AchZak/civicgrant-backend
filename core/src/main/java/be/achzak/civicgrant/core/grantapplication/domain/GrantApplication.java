@@ -20,6 +20,7 @@ import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplication
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SUBMISSION_AFTER_CLOSING_DATE;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SUBMISSION_BEFORE_OPENING_DATE;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SUPPORTING_DOCUMENT_REQUIRED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.TOO_MANY_DOCUMENTS;
 
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.error.BusinessRuleViolationException;
@@ -54,6 +55,8 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 public final class GrantApplication {
+
+    private static final int MAX_DOCUMENTS = 10;
 
     private final ApplicationId id;
     private final ApplicationReference reference;
@@ -150,6 +153,7 @@ public final class GrantApplication {
             ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
             ensureAcceptsDrafts(fundingCall, now);
         }
+        ensureRoomForAnotherDocument();
         SupportingDocument document =
                 SupportingDocument.upload(fileName, declaredContentType, content, actor.id(), now);
         documents.add(document);
@@ -164,7 +168,7 @@ public final class GrantApplication {
             ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
         }
         SupportingDocument document = document(documentId, actor);
-        if (submittedAt != null && !document.uploadedAt().isAfter(submittedAt)) {
+        if (isSubmitted(document)) {
             throw new ConflictException(
                     DOCUMENT_ALREADY_SUBMITTED,
                     "Document " + documentId.value() + " was submitted with application " + reference.value());
@@ -359,6 +363,21 @@ public final class GrantApplication {
 
     private InformationRequest openInformationRequest() {
         return Objects.requireNonNull(informationRequest, "an application waiting for information has its request");
+    }
+
+    // Submitted documents don't count: they can't be removed, so ten of them would leave no room for the reply.
+    private void ensureRoomForAnotherDocument() {
+        long notYetSubmitted =
+                documents.stream().filter(document -> !isSubmitted(document)).count();
+        if (notYetSubmitted >= MAX_DOCUMENTS) {
+            throw new BusinessRuleViolationException(
+                    TOO_MANY_DOCUMENTS,
+                    "Application " + reference.value() + " already has " + notYetSubmitted + " new documents");
+        }
+    }
+
+    private boolean isSubmitted(SupportingDocument document) {
+        return submittedAt != null && !document.uploadedAt().isAfter(submittedAt);
     }
 
     private void ensureSameCall(FundingCall fundingCall) {
