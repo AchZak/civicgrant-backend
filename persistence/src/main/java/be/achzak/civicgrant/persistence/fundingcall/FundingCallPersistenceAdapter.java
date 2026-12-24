@@ -7,11 +7,8 @@ import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
-import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
-import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -23,22 +20,12 @@ class FundingCallPersistenceAdapter implements FundingCallRepository {
 
     private static final String UNIQUE_REFERENCE = "uq_funding_call_reference";
 
-    private final FundingCallJpaRepository fundingCalls;
     private final EntityManager entityManager;
 
     @Override
     public Optional<FundingCall> findById(FundingCallId id) {
-        return fundingCalls.findById(id.value()).map(FundingCallJpaMapper::toDomain);
-    }
-
-    @Override
-    public List<FundingCall> findWithStatusAt(FundingCallStatus status, Instant moment) {
-        List<FundingCallJpaEntity> found = switch (status) {
-            case UPCOMING -> fundingCalls.findUpcomingAt(moment);
-            case OPEN -> fundingCalls.findOpenAt(moment);
-            case CLOSED -> fundingCalls.findClosedAt(moment);
-        };
-        return found.stream().map(FundingCallJpaMapper::toDomain).toList();
+        return Optional.ofNullable(entityManager.find(FundingCallJpaEntity.class, id.value()))
+                .map(FundingCallJpaMapper::toDomain);
     }
 
     @Override

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
@@ -56,20 +56,22 @@ paths:
     get:
       tags: [FundingCalls]
       operationId: listFundingCalls
-      summary: List the funding calls in one status
+      summary: List the funding calls
       description: |
-        Roles: any. The calls in the given status at the moment of the request, the
-        open calls when `status` is left out. Open calls come closing soonest first,
-        upcoming calls opening soonest first, closed calls most recently closed first.
+        Roles: any. Every call, or only those in the given statuses at the moment of the
+        request. Open calls come first, closing soonest first, then upcoming calls,
+        opening soonest first, then closed calls, most recently closed first.
       parameters:
         - $ref: '#/components/parameters/FundingCallStatusFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
-          description: The funding calls in that status
+          description: The requested page of funding calls
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FundingCallCollection'
+                $ref: '#/components/schemas/FundingCallPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -973,9 +975,11 @@ components:
       name: status
       in: query
       required: false
-      description: Only funding calls in this status; the open calls when left out
+      description: Only funding calls in one of these statuses
       schema:
-        $ref: '#/components/schemas/FundingCallStatus'
+        type: array
+        items:
+          $ref: '#/components/schemas/FundingCallStatus'
     FundingCallFilter:
       name: fundingCallId
       in: query
@@ -1213,15 +1217,72 @@ components:
         maxAmountPerApplication:
           $ref: '#/components/schemas/Amount'
 
-    FundingCallCollection:
-      description: A list of funding calls
+    FundingCallSummary:
+      description: |
+        The main facts of a funding call, for lists. Its purpose and conditions come with
+        the call itself.
       type: object
-      required: [items]
+      required: [id, reference, title, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          example: CALL-2026-01
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        maxAmountPerApplication:
+          $ref: '#/components/schemas/Amount'
+        totalBudget:
+          $ref: '#/components/schemas/Amount'
+        committedBudget:
+          $ref: '#/components/schemas/Amount'
+        remainingBudget:
+          $ref: '#/components/schemas/Amount'
+
+    FundingCallPage:
+      description: One page of funding calls
+      type: object
+      required: [items, page, pageSize, total, self]
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/FundingCall'
+            $ref: '#/components/schemas/FundingCallSummary'
+        page:
+          description: The index of this page, starting at 1
+          type: integer
+          format: int32
+          example: 1
+        pageSize:
+          description: The maximum number of items per page
+          type: integer
+          format: int32
+          example: 20
+        total:
+          description: The number of matching funding calls, across all pages
+          type: integer
+          format: int64
+          example: 42
+        self:
+          description: This page
+          type: string
+          format: uri
+        next:
+          description: The next page, absent on the last page
+          type: string
+          format: uri
+        prev:
+          description: The previous page, absent on the first page
+          type: string
+          format: uri
 
     LegalForm:
       description: The legal form of an organisation

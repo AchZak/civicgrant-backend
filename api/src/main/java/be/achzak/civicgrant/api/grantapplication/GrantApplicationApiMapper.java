@@ -11,6 +11,7 @@ import be.achzak.civicgrant.api.generated.model.CreateApplicationRequestDto;
 import be.achzak.civicgrant.api.generated.model.LanguageDto;
 import be.achzak.civicgrant.api.generated.model.ProjectProposalDto;
 import be.achzak.civicgrant.api.generated.model.SubmissionDto;
+import be.achzak.civicgrant.api.paging.PageLinks;
 import be.achzak.civicgrant.core.common.application.paging.Page;
 import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.domain.Money;
@@ -27,12 +28,10 @@ import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
-import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -103,19 +102,15 @@ final class GrantApplicationApiMapper {
         return dto;
     }
 
-    static ApplicationPageDto toDto(Page<ApplicationSummary> page, IntFunction<URI> linkToPage) {
+    static ApplicationPageDto toDto(Page<ApplicationSummary> page, PageLinks links) {
         ApplicationPageDto dto = new ApplicationPageDto(
                 page.items().stream().map(GrantApplicationApiMapper::toDto).toList(),
                 page.page(),
                 page.pageSize(),
                 page.total(),
-                linkToPage.apply(page.page()));
-        if ((long) page.page() * page.pageSize() < page.total()) {
-            dto.setNext(linkToPage.apply(page.page() + 1));
-        }
-        if (page.page() > 1) {
-            dto.setPrev(linkToPage.apply(page.page() - 1));
-        }
+                links.self());
+        dto.setNext(links.next());
+        dto.setPrev(links.prev());
         return dto;
     }
 

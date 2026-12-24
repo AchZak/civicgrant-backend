@@ -31,13 +31,13 @@ import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.InMemoryFundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.application.service.CorrectFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.application.service.GetFundingCallService;
-import be.achzak.civicgrant.core.fundingcall.application.service.ListFundingCallsService;
 import be.achzak.civicgrant.core.fundingcall.application.service.OpenFundingCallService;
+import be.achzak.civicgrant.core.fundingcall.application.service.SearchFundingCallsService;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
@@ -156,10 +156,12 @@ class UseCaseAccessTest {
                     actor -> new GetFundingCallService(fundingCalls())
                             .get(new GetFundingCallQuery(FundingCallId.generate(), actor))),
             useCase(
-                    "list funding calls",
+                    "search funding calls",
                     EnumSet.allOf(Role.class),
-                    actor -> new ListFundingCallsService(fundingCalls(), CLOCK)
-                            .list(new ListFundingCallsQuery(FundingCallStatus.OPEN, actor))),
+                    actor -> new SearchFundingCallsService(
+                                    (criteria, pageRequest) -> new Page<>(List.of(), 1, 20, 0), CLOCK)
+                            .search(new SearchFundingCallsQuery(
+                                    Set.of(FundingCallStatus.OPEN), new PageRequest(1, 20), actor))),
             useCase(
                     "register an organisation",
                     EnumSet.of(APPLICANT),

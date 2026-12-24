@@ -9,7 +9,6 @@ import be.achzak.civicgrant.core.common.application.cqs.Command;
 import be.achzak.civicgrant.core.common.application.cqs.Query;
 import be.achzak.civicgrant.core.common.application.paging.Page;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
-import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget.MethodCallTarget;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -154,9 +153,6 @@ class ArchitectureTest {
             .and()
             .areDeclaredInClassesThat()
             .haveSimpleNameEndingWith("Repository")
-            .and()
-            .areDeclaredInClassesThat()
-            .doNotBelongToAnyOf(FundingCallRepository.class)
             .should()
             .notHaveRawReturnType(DescribedPredicate.describe(
                     "a collection or a page",
