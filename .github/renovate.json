@@ -57,7 +57,7 @@
     },
     {
       "customType": "regex",
-      "description": "The Bicep CLI that ci.yaml installs",
+      "description": "The Bicep CLI that the workflows install",
       "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
       "matchStrings": ["az bicep install --version v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "Azure/bicep",

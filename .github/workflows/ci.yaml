@@ -52,6 +52,14 @@ jobs:
         with:
           args: lint
 
+      # The version deploy-environment.yaml installs. Linting an entry point covers its modules.
+      - name: Lint Bicep templates
+        run: |
+          az bicep install --version v0.49.2
+          for template in infra/*.bicep; do
+            az bicep lint --file "$template"
+          done
+
       - name: Check formatting
         run: ./mvnw spotless:check
 
