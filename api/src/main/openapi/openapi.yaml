@@ -5,7 +5,7 @@ info:
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
-    and the Angular client are both generated from it.
+    and the frontend's TypeScript types are both generated from it.
 
     Every operation needs a Microsoft Entra ID access token carrying one of the app
     roles APPLICANT, ASSESSOR, DECISION_MAKER or PROGRAMME_MANAGER. Each operation
@@ -15,9 +15,8 @@ info:
     Errors are Problem Details (RFC 9457) as defined by Belgif. Standard problems are
     `urn:problem-type:belgif:<name>`; business problems are
     `urn:problem-type:civicgrant:<name>`, and each operation lists the names it can
-    return. The `type` is the stable identifier: clients translate it into Dutch or
-    French and never parse `title` or `detail`, which are English and meant for
-    developers.
+    return. The `type` is the stable identifier: clients translate it for their users and
+    never parse `title` or `detail`, which are English and meant for developers.
 
     A 404 is identical whether the item doesn't exist or the caller may not see it.
     Any write may answer 409 `concurrentUpdate` when someone else changed the same
