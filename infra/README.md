@@ -69,6 +69,10 @@ The guardrails, the identities and scaling to zero are explained in the [main RE
 
 **A release is a commit.** Nothing here is published for others to install, so a version number for the application would only be a second name for a commit. A release to production is a develop commit merged into main: the pipeline checks that test ran that commit, then deploys the images its run built, by digest, so production runs the same bytes. The release run writes the commit and both digests into its summary, and each image carries its commit as a label. The API contract is the exception, because the frontend builds against it: each version gets a tag that never moves.
 
+**A deploy only takes images that were scanned and signed.** CI scans both images with Grype and stops on a high or critical vulnerability that has a fix. One without a fix doesn't stop it, because there's nothing to upgrade to yet. An image that passes gets a signed provenance attestation, which says what commit and workflow built it. Every deploy checks that signature before it signs in to Azure: the image must come from `ci.yaml` on `develop`, at exactly the commit being deployed. An image's digest is the hash of its manifest, so CI keeps the manifest next to the digests and the deploy checks that file, without any rights on the registry.
+
+Images from before 25 December 2026 have no attestation, and need no exception. main takes the whole tree of a develop commit, so a release always runs the workflow that belongs to its images: a commit that verifies them also attested them. Running an old release again uses that release's own workflow, from before the check.
+
 **The Application Insights Java agent, so no native image.** A GraalVM native image would start in well under a second, but Application Insights only accepts an Entra sign-in here, and Microsoft doesn't offer that for telemetry from native images. The agent has a cost too: it adds itself to the JVM's boot class path, so the JDK's AOT cache can't hold the application's classes. OpenTelemetry 2.32 avoids that, so the cache gets its try once an agent is built on it.
 
 ## Conventions

@@ -9,7 +9,7 @@ I built this to get hands-on with Azure on a project that looks like the applica
 
 - **Backend:** Java 25, Spring Boot 4, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, PostgreSQL, JSpecify with NullAway, in a hexagonal architecture
 - **Azure:** Container Apps, Service Bus, Blob Storage, Database for PostgreSQL, Entra ID, managed identities and Azure Policy, all defined in Bicep
-- **Delivery:** GitHub Actions deploys every push to `develop` to a test environment, and promotes the same images to production after a manual approval. SonarQube Cloud and CodeQL check the code, and Renovate proposes the updates
+- **Delivery:** GitHub Actions deploys every push to `develop` to a test environment, and promotes the same images to production after a manual approval. Images are scanned for known vulnerabilities, and a deploy only takes one with a signed record of its build. SonarQube Cloud and CodeQL check the code, and Renovate proposes the updates
 - **Testing:** JUnit, Testcontainers, ArchUnit, and Playwright in the frontend. The build fails when a branch in the domain isn't covered or an adapter class has no test of its own
 - **Frontend:** Angular 22 with signals and PrimeNG, in Dutch, French and English
 

@@ -26,6 +26,7 @@ jobs:
       deployments: read
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
+      ci-run-id: ${{ steps.ci-run.outputs.run-id }}
       app-image-digest: ${{ steps.digests.outputs.app-image-digest }}
       notifier-image-digest: ${{ steps.digests.outputs.notifier-image-digest }}
     env:
@@ -119,10 +120,13 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
+      attestations: read
     uses: ./.github/workflows/deploy-environment.yaml
     with:
       environment: prd
       commit: ${{ needs.resolve.outputs.commit }}
+      ci-run-id: ${{ needs.resolve.outputs.ci-run-id }}
       app-image-digest: ${{ needs.resolve.outputs.app-image-digest }}
       notifier-image-digest: ${{ needs.resolve.outputs.notifier-image-digest }}
       deny-settings-mode: denyWriteAndDelete
