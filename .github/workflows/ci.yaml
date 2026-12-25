@@ -1,7 +1,7 @@
-# Pull requests into develop or main and pushes to develop are verified and build both images.
-# Pushes also push them to the registry as civicgrant:<sha> and civicgrant-notifier:<sha>
-# and deploy those digests to tst through deploy-environment.yaml. main builds nothing:
-# release.yaml promotes the digests tst runs.
+# Pull requests into develop or main and pushes to develop are verified, and build and scan
+# both images. Pushes also push them to the registry as civicgrant:<sha> and
+# civicgrant-notifier:<sha> and deploy those digests to tst through deploy-environment.yaml.
+# main builds nothing: release.yaml promotes the digests tst runs.
 name: CI
 
 on:
@@ -110,11 +110,11 @@ jobs:
           az acr login --name "$ACR_NAME"
           login_server=$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)
           {
-            echo "app-image=$login_server/civicgrant:$GITHUB_SHA"
-            echo "notifier-image=$login_server/civicgrant-notifier:$GITHUB_SHA"
+            echo "app-repository=$login_server/civicgrant"
+            echo "notifier-repository=$login_server/civicgrant-notifier"
           } >> "$GITHUB_OUTPUT"
 
-      # On pull requests there's no tag and no push: this only proves the images build.
+      # On pull requests nothing is pushed: the images stay on the runner, to be scanned.
       # Each image keeps its own cache scope, or the second export would replace the first.
       - name: Build and push API image
         id: app-image
@@ -122,7 +122,8 @@ jobs:
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.registry.outputs.app-image }}
+          load: ${{ github.event_name != 'push' }}
+          tags: ${{ steps.registry.outputs.app-repository || 'civicgrant' }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -137,13 +138,31 @@ jobs:
           context: .
           build-args: MODULE=notifier
           push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.registry.outputs.notifier-image }}
+          load: ${{ github.event_name != 'push' }}
+          tags: ${{ steps.registry.outputs.notifier-repository || 'civicgrant-notifier' }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           no-cache-filters: runtime
           cache-from: type=gha,scope=notifier
           cache-to: type=gha,scope=notifier,mode=max
+
+      # Only vulnerabilities with a fix stop the build: the others leave nothing to upgrade to.
+      - name: Scan API image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ github.event_name == 'push' && format('{0}@{1}', steps.registry.outputs.app-repository, steps.app-image.outputs.digest) || format('civicgrant:{0}', github.sha) }}
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
+
+      - name: Scan notifier image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ github.event_name == 'push' && format('{0}@{1}', steps.registry.outputs.notifier-repository, steps.notifier-image.outputs.digest) || format('civicgrant-notifier:{0}', github.sha) }}
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
 
       # A tag can be pushed again; a digest always names the same bytes. release.yaml
       # reads this file from the develop run that deployed to tst.
