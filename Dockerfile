@@ -24,8 +24,13 @@ RUN --mount=type=cache,target=/root/.m2 \
     && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 
-FROM eclipse-temurin:25-jre-noble
+FROM eclipse-temurin:25-jre-noble AS runtime
 WORKDIR /application
+
+# Ubuntu's fixes reach the base image days or weeks late. CI never takes this stage from its cache.
+RUN apt-get update \
+    && apt-get upgrade --yes \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 1001 spring \
     && useradd --system --uid 1001 --gid spring --no-create-home spring
