@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -238,6 +239,21 @@ class GrantApplicationPersistenceAdapterTest {
     }
 
     @Test
+    @DisplayName("doesn't call another broken constraint a conflict")
+    void doesNotCallAnotherBrokenConstraintAConflict() {
+        // given
+        jdbc.sql("DELETE FROM civicgrant.organisation").update();
+
+        // when
+        Throwable thrown = catchThrowable(() -> applications.save(draft(PROPOSAL, CREATED_AT, 0)));
+
+        // then
+        assertThat(thrown)
+                .isInstanceOf(ConstraintViolationException.class)
+                .hasMessageContaining("fk_grant_application_organisation");
+    }
+
+    @Test
     @DisplayName("saves the documents of an application and loads them back in upload order")
     void savesTheDocumentsOfAnApplicationAndLoadsThemBack() {
         // given
@@ -333,6 +349,32 @@ class GrantApplicationPersistenceAdapterTest {
                     .extracting(GrantApplication::status, GrantApplication::informationRequest)
                     .containsExactly(ApplicationStatus.SUBMITTED, Optional.of(ANSWERED_REQUEST));
         }
+
+        @Test
+        @DisplayName("refuses a request someone else made at the same time as a conflict")
+        void refusesARequestSomeoneElseMadeAtTheSameTimeAsAConflict() {
+            // given
+            applications.save(submitted());
+            jdbc.sql("""
+                            INSERT INTO civicgrant.information_request (grant_application_id, requested_by_oid, question,
+                                reply_by, requested_at)
+                            VALUES (:id, 'assessor-2', 'Wie begeleidt het project?', :replyBy, :requestedAt)
+                            """)
+                    .param("id", APPLICATION_ID.value())
+                    .param("replyBy", REQUEST.replyBy().atOffset(ZoneOffset.UTC))
+                    .param("requestedAt", REQUEST.requestedAt().atOffset(ZoneOffset.UTC))
+                    .update();
+
+            // when
+            Throwable thrown = catchThrowable(
+                    () -> applications.save(withRequest(ApplicationStatus.INFORMATION_REQUESTED, REQUEST, 0)));
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
     }
 
     @Nested
@@ -419,6 +461,23 @@ class GrantApplicationPersistenceAdapterTest {
                     .hasMessageContaining("assessment_pkey");
         }
 
+        @Test
+        @DisplayName("refuses an assessment someone else recorded at the same time as a conflict")
+        void refusesAnAssessmentSomeoneElseRecordedAtTheSameTimeAsAConflict() {
+            // given
+            applications.save(submitted());
+            insertRejectionWithComment("Toch niet.");
+
+            // when
+            Throwable thrown = catchThrowable(() -> applications.save(assessed(APPROVAL_RECOMMENDED, 0)));
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
+
         private void insertRejectionWithComment(String comment) {
             jdbc.sql("""
                             INSERT INTO civicgrant.assessment (grant_application_id, assessor_oid, eligible,
@@ -493,19 +552,40 @@ class GrantApplicationPersistenceAdapterTest {
             applications.save(decided(APPROVAL));
 
             // when
-            Throwable thrown = catchThrowable(() -> jdbc.sql("""
+            Throwable thrown = catchThrowable(this::insertRejection);
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("decision_pkey");
+        }
+
+        @Test
+        @DisplayName("refuses a decision someone else took at the same time as a conflict")
+        void refusesADecisionSomeoneElseTookAtTheSameTimeAsAConflict() {
+            // given
+            applications.save(assessed(APPROVAL_RECOMMENDED, 0));
+            insertRejection();
+
+            // when
+            Throwable thrown = catchThrowable(() -> applications.save(decided(APPROVAL)));
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
+
+        private void insertRejection() {
+            jdbc.sql("""
                             INSERT INTO civicgrant.decision (grant_application_id, decision_maker_oid, outcome,
                                 granted_amount, rejection_ground, motivation, decided_at)
                             VALUES (:id, 'decision-maker-2', 'REJECTED', NULL, 'INCOMPLETE', 'Toch niet.', :decidedAt)
                             """)
                     .param("id", APPLICATION_ID.value())
                     .param("decidedAt", DECIDED_AT.atOffset(ZoneOffset.UTC))
-                    .update());
-
-            // then
-            assertThat(thrown)
-                    .isInstanceOf(DataIntegrityViolationException.class)
-                    .hasMessageContaining("decision_pkey");
+                    .update();
         }
     }
 

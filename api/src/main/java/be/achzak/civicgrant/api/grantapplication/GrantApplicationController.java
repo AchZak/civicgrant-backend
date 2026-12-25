@@ -67,8 +67,8 @@ class GrantApplicationController implements ApplicationsApi {
 
     @Override
     public ResponseEntity<ApplicationPageDto> listApplications(
-            List<ApplicationStatusDto> status,
-            UUID fundingCallId,
+            @Nullable List<ApplicationStatusDto> status,
+            @Nullable UUID fundingCallId,
             ApplicationSortDto sort,
             Integer page,
             Integer pageSize) {

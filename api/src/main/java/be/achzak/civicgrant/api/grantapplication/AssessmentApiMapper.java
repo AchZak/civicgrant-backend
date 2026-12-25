@@ -20,6 +20,7 @@ import io.github.belgif.rest.problem.api.InputValidationIssues;
 import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 final class AssessmentApiMapper {
 
@@ -55,7 +56,7 @@ final class AssessmentApiMapper {
     }
 
     // The contract has no oneOf, so the mapper enforces "proposedAmount with APPROVE only".
-    private static Recommendation toDomain(RecommendationDto recommendation, BigDecimal proposedAmount) {
+    private static Recommendation toDomain(RecommendationDto recommendation, @Nullable BigDecimal proposedAmount) {
         return switch (recommendation) {
             case APPROVE -> {
                 if (proposedAmount == null) {

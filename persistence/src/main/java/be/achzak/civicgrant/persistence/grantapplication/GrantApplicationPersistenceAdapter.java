@@ -8,13 +8,19 @@ import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 class GrantApplicationPersistenceAdapter implements GrantApplicationRepository {
+
+    // Hibernate inserts these rows before it checks the application's version, so a lost race breaks their key first.
+    private static final List<String> ONE_PER_APPLICATION =
+            List.of("information_request_pkey", "assessment_pkey", "decision_pkey");
 
     private final EntityManager entityManager;
 
@@ -39,6 +45,11 @@ class GrantApplicationPersistenceAdapter implements GrantApplicationRepository {
             // Flushed now, so an update that lost a race fails here, where it can become a conflict.
             entityManager.flush();
         } catch (OptimisticLockException e) {
+            throw concurrentUpdate(application);
+        } catch (ConstraintViolationException e) {
+            if (ONE_PER_APPLICATION.stream().noneMatch(key -> key.equals(e.getConstraintName()))) {
+                throw e;
+            }
             throw concurrentUpdate(application);
         }
     }
