@@ -12,11 +12,14 @@ infra/
 ├── shared.bicepparam
 ├── entra.bicep                   the app registrations, deployed by hand
 ├── entra.bicepparam
+├── demo.bicep                    hosting for the frontend's demo version, deployed by hand
+├── demo.bicepparam
 ├── environment.bicep             one environment, deployed by the pipeline
 ├── environment.tst.bicepparam    its values for the test environment
 ├── environment.prd.bicepparam    its values for production
 ├── modules/
-│   ├── shared/                   used by shared.bicep
+│   ├── shared/                   used by shared.bicep, and three of them by demo.bicep
+│   ├── demo/                     used by demo.bicep
 │   ├── entra/                    used by entra.bicep
 │   └── environment/              used by environment.bicep
 ├── bootstrap/                    what Bicep can't do, as runbooks
@@ -32,6 +35,7 @@ A parameter file starts with the name of its template, so `environment.prd.bicep
 |---|---|---|---|
 | `shared.bicep` | the subscription | an Owner, by hand | `rg-civicgrant-shared`, holding the container registry, the pipeline identity, the PostgreSQL server with one database per environment, the documents storage account with one container per environment, the Service Bus namespace with one notification queue per environment, and the alert action group. For each environment: its empty resource group, a deploy identity, an app identity and a notifier identity, and their roles, Communication Services with an Azure-managed e-mail domain, and the Static Web App that hosts the frontend, with the identity the frontend's workflow deploys it with. Also the role that lets the notifier send e-mail, the Azure Policy guardrails and the monthly budget |
 | `entra.bicep` | `rg-civicgrant-shared`, which only keeps the deployment record | a tenant administrator, by hand | per environment, the API's registration `civicgrant-api-<env>` with its scope and app roles, the frontend's `civicgrant-spa-<env>`: a single-page app with its redirect URIs, consented for every user to call the API and sign in, and Microsoft Graph's `User.ReadBasic.All` for the notifier identity, so it can read an applicant's e-mail address |
+| `demo.bicep` | the subscription | an Owner, by hand | `rg-civicgrant-demo` with everything the frontend's demo version needs: a free Static Web App, the identity the frontend's workflow deploys it with, and the guardrails. The demo has no API, no database and no sign-in. Not deployed yet |
 | `environment.bicep` | `rg-civicgrant-<env>` | the pipeline, as the Deployment Stack `stack-civicgrant-<env>` | Log Analytics, Application Insights, the Container Apps environment, the API's Container App, the notifier's (no ingress, woken by the queue), the alert rules and the monitoring workbook |
 
 The pipeline's deploy identity has rights on its own environment's resource group only. Everything outside it (the shared resources, the identities, the policies, Entra ID) is deployed by hand by someone who holds those rights. The pipeline can't create the identities it signs in with, and keeping policies and identities out of its reach means a compromised pipeline can't give itself more rights or loosen the guardrails.
@@ -46,6 +50,14 @@ The pipeline's deploy identity has rights on its own environment's resource grou
 6. Push to `develop`. The pipeline previews the stack's changes, deploys `environment.bicep` with `environment.tst.bicepparam`, and checks that the app is healthy.
 
 The Bicep deployments can run again at any time: they update what exists instead of duplicating it.
+
+The demo version is optional and stands on its own:
+
+1. Deploy `demo.bicep`: `az deployment sub create --location francecentral --name civicgrant-demo --parameters infra/demo.bicepparam`. It needs the guardrails `shared.bicep` defines.
+2. In the frontend's repository, run `bash .github/apply-settings.sh`, which creates the GitHub Environment `demo`. Give it the variables `AZURE_CLIENT_ID`, `RESOURCE_GROUP`, `STATIC_WEB_APP_NAME` and `STATIC_WEB_APP_HOSTNAME` from the deployment's outputs, and the secret `PRIMEUI_LICENSE_KEY`.
+3. Start the workflow "Deploy demo" on `develop`.
+
+Deleting `rg-civicgrant-demo` removes all of it.
 
 Each parameter file gives every value its entry point takes. Values that come out of another deployment, such as the registry's login server or the app identity's client id, are read with `readEnvironmentVariable`: from GitHub variables in the pipeline, from your shell on your machine.
 
