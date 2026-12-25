@@ -5,10 +5,12 @@ import be.achzak.civicgrant.core.notification.application.published.PublishedNot
 import be.achzak.civicgrant.core.notification.domain.ApplicantNotification;
 import be.achzak.civicgrant.core.notification.domain.NotificationId;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class InMemoryNotificationOutbox implements NotificationOutbox {
 
@@ -40,6 +42,14 @@ public final class InMemoryNotificationOutbox implements NotificationOutbox {
         if (!notifications.containsKey(id) || this.publishedAt.putIfAbsent(id, publishedAt) != null) {
             throw new IllegalStateException("No unpublished notification " + id.value());
         }
+    }
+
+    @Override
+    public Optional<Instant> unpublishedSince() {
+        return notifications.values().stream()
+                .filter(notification -> !publishedAt.containsKey(notification.id()))
+                .map(ApplicantNotification::occurredAt)
+                .min(Comparator.naturalOrder());
     }
 
     @Override
