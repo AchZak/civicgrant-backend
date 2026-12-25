@@ -23,9 +23,12 @@ class OutboxMetricsTest {
     private final NotificationOutbox outbox = mock(NotificationOutbox.class);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
+    // Kept in a field: a gauge doesn't keep its object alive, and reads NaN once that's collected.
+    private final OutboxMetrics metrics = new OutboxMetrics(outbox, Clock.fixed(NOW, ZoneOffset.UTC));
+
     @BeforeEach
     void bindTheMetrics() {
-        new OutboxMetrics(outbox, Clock.fixed(NOW, ZoneOffset.UTC)).bindTo(registry);
+        metrics.bindTo(registry);
     }
 
     @Test
