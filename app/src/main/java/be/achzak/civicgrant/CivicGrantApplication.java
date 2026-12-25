@@ -10,10 +10,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @EnableAsync
 @EnableScheduling
-public class CivicgrantApplication {
+public class CivicGrantApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(CivicgrantApplication.class, args);
+        SpringApplication.run(CivicGrantApplication.class, args);
     }
 
     @Bean

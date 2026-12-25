@@ -271,7 +271,7 @@ class ArchitectureTest {
             .that()
             .resideInAPackage("be.achzak.civicgrant")
             .should()
-            .haveSimpleName(CivicgrantApplication.class.getSimpleName());
+            .haveSimpleName(CivicGrantApplication.class.getSimpleName());
 
     @ArchTest
     static final ArchRule only_api_security_reads_the_security_context = noClasses()
