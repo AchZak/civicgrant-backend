@@ -71,6 +71,44 @@ az deployment group what-if --resource-group rg-civicgrant-tst --parameters infr
 
 Lint each entry point the same way. The tst what-if needs the variables `environment.tst.bicepparam` reads, exported in your shell. `entra.bicep` has no what-if, because Azure can't preview Microsoft Graph resources: review the diff, deploy, then check the result with `az ad app show`.
 
+## Restoring the database
+
+Azure backs up the PostgreSQL server by itself and can restore it to any moment of the last seven days. A restore never touches the server it comes from. It creates a new one, always with the databases of every environment.
+
+1. Choose a moment just before the damage, in UTC, and restore to a new name:
+
+   ```bash
+   server=$(az deployment sub show --name civicgrant-shared --query properties.outputs.postgresServerName.value --output tsv)
+   az postgres flexible-server restore \
+     --resource-group rg-civicgrant-shared \
+     --source-server "$server" \
+     --name psql-civicgrant-restore-drill \
+     --restore-time 2026-12-25T07:30:00Z \
+     --sku-name Standard_D2ds_v5 --tier GeneralPurpose
+   ```
+
+2. Admit your own IP address on the new server with `az postgres flexible-server firewall-rule create`, and sign in with an access token, as [database-role.md](bootstrap/database-role.md) shows, but with the new server's host name.
+3. Check each database, in its `civicgrant` schema. `flyway_schema_history` holds the migrations of the commit that environment runs, none of them failed. The tables have the rows you expect, and every call's committed budget is what was granted:
+
+   ```sql
+   select c.reference, c.committed_amount, sum(d.granted_amount) as granted
+   from funding_call c
+   left join grant_application a on a.funding_call_id = c.id
+   left join decision d on d.grant_application_id = a.id
+   group by c.id;
+   ```
+
+4. After a drill, delete the temporary server: `az postgres flexible-server delete --resource-group rg-civicgrant-shared --name psql-civicgrant-restore-drill`.
+
+Practised on 25 December 2026, with the server that holds tst and prd. The restore took 7 minutes and 13 seconds, removing the temporary server 1 minute, and the whole drill cost less than 25 cents. Both databases were complete.
+
+What it taught:
+
+- **Restore to a General Purpose size.** That day France Central refused every new burstable server, `Standard_B1ms` and `Standard_B2s`, with `SkuNotAvailable`, although `az postgres flexible-server list-skus` listed them. The size above costs about €4.50 a day, so it's for getting back to work, not for staying.
+- **The firewall rules and the delete lock don't come along.** The Entra administrator, the database roles and the ownership of every table do.
+
+Putting a restored server into service hasn't been practised. If one environment's data is damaged, `pg_dump` and `pg_restore` can bring back that database alone, and the other environment never notices. If the server itself is lost, the new one needs its firewall rule and its lock, `POSTGRES_HOST` gets the new host name in GitHub, and both environments are deployed again.
+
 ## Choices
 
 The guardrails, the identities and scaling to zero are explained in the [main README](../README.md#decisions). These choices only concern the infrastructure.

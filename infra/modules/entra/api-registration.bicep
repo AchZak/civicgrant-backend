@@ -34,7 +34,7 @@ var roles = [
   {
     value: 'PROGRAMME_MANAGER'
     displayName: 'Programme manager'
-    description: 'Opens funding calls, with their dates and budget.'
+    description: 'Launches funding calls, with their dates and budget.'
   }
 ]
 
