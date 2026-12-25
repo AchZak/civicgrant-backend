@@ -1,4 +1,5 @@
 # The tests never reach Azure: Graph and Communication Services are faked, Service Bus is the emulator.
+# In config/, so it adds to the notifier's own application.yaml instead of hiding it.
 civicgrant:
   notifier:
     frontend-url: https://civicgrant.test

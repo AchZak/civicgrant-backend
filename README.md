@@ -142,7 +142,7 @@ These files show how the pieces fit:
 | Managed Identity | Passwordless access to PostgreSQL, Blob Storage, Service Bus and Communication Services |
 | Application Insights | Logs with trace ids, request tracing and business metrics |
 | Azure Policy | Refusing any resource that breaks the project's security and region rules |
-| Azure Monitor | Email alerts on server errors and on dead-lettered notifications, and a monitoring workbook per environment |
+| Azure Monitor | Email alerts on server errors, on notifications that can't leave and on dead-lettered ones, and a monitoring workbook per environment |
 
 ```mermaid
 flowchart LR

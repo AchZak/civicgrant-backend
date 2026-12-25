@@ -2,6 +2,12 @@ spring:
   application:
     name: civicgrant-notifier
 
+  # Spring Boot sets no limit, and one call to Graph that hangs would stop every e-mail.
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
+
 # No ingress: the port only answers the Container Apps probes.
 management:
   endpoints:
