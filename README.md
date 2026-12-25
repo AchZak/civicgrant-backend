@@ -60,6 +60,7 @@ Everyone signs in with Microsoft Entra ID, which is the only user store. CivicGr
 - Status changes follow a fixed path: `DRAFT -> SUBMITTED -> ASSESSED -> APPROVED | REJECTED`. A question takes a submitted application to `INFORMATION_REQUESTED`, and the reply takes it back.
 - The person who assessed an application can't also decide on it, and applicants can't question, assess or decide on their own application. Asking for information isn't assessing, so whoever asked can still decide.
 - An assessment says for each of the call's conditions whether the application meets it. The application is eligible when it meets them all, and an ineligible one can only be rejected.
+- The assessment is advice: a decision maker can reject an application the assessor recommended, also as ineligible, or approve an eligible one the assessor advised against. The motivation is what explains the decision to the applicant.
 - The proposed and granted amounts can't exceed the requested amount.
 - An approval can't exceed what is left of the call's budget, even when two decision makers approve at the same time.
 - Every decision needs a motivation, and a rejection needs one of the formal grounds (ineligible, budget exhausted, incomplete, insufficient quality). Belgian administrative law requires public decisions to be motivated, so this isn't optional.

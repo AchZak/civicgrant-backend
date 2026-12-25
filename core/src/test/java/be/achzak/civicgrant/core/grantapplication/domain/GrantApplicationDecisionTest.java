@@ -217,6 +217,27 @@ class GrantApplicationDecisionTest {
         }
 
         @Test
+        @DisplayName("may reject as ineligible what the assessor found eligible")
+        void mayRejectAsIneligibleWhatTheAssessorFoundEligible() {
+            // given
+            GrantApplication application = anAssessedApplication()
+                    .withAssessment(new Assessment(
+                            anAssessor().id(),
+                            Set.of(),
+                            true,
+                            new Recommendation.Approve(euros("8000.00")),
+                            "Voldoet aan alle voorwaarden.",
+                            ASSESSED_AT))
+                    .build();
+
+            // when
+            application.reject(RejectionGround.INELIGIBLE, MOTIVATION, aDecisionMaker(), NOW);
+
+            // then
+            assertThat(application.status()).isEqualTo(ApplicationStatus.REJECTED);
+        }
+
+        @Test
         @DisplayName("records ApplicationRejected")
         void recordsApplicationRejected() {
             // given
