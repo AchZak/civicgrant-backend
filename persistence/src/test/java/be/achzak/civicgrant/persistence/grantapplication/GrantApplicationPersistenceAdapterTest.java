@@ -6,16 +6,20 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import be.achzak.civicgrant.core.common.domain.error.ConflictException;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.GrantApplicationRepository;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
 import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
+import be.achzak.civicgrant.core.grantapplication.domain.ConditionCheck;
 import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationReply;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
@@ -31,7 +35,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -78,14 +84,34 @@ class GrantApplicationPersistenceAdapterTest {
             euros("12000.00"),
             Language.FR);
     private static final Instant ASSESSED_AT = Instant.parse("2026-04-20T09:15:00Z");
+    private static final EligibilityConditionId CONDITION_ID =
+            new EligibilityConditionId(UUID.fromString("5a7e2c10-0006-4000-8000-000000000006"));
     private static final Assessment APPROVAL_RECOMMENDED = new Assessment(
             new UserId("assessor-1"),
+            Set.of(new ConditionCheck(CONDITION_ID, true)),
             true,
             new Recommendation.Approve(euros("7500.00")),
             "Sterk buurtproject met een realistische begroting.",
             ASSESSED_AT);
-    private static final Assessment REJECTION_RECOMMENDED =
-            new Assessment(new UserId("assessor-1"), false, new Recommendation.Reject(), "Geen vzw.", ASSESSED_AT);
+    private static final Assessment REJECTION_RECOMMENDED = new Assessment(
+            new UserId("assessor-1"),
+            Set.of(new ConditionCheck(CONDITION_ID, false)),
+            false,
+            new Recommendation.Reject(),
+            "Geen vzw.",
+            ASSESSED_AT);
+    private static final InformationRequest REQUEST = new InformationRequest(
+            new UserId("assessor-1"),
+            "Où sont les statuts de l'asbl ?",
+            Instant.parse("2026-05-01T22:00:00Z"),
+            Instant.parse("2026-04-17T08:00:00Z"),
+            null);
+    private static final InformationRequest ANSWERED_REQUEST = new InformationRequest(
+            REQUEST.requestedBy(),
+            REQUEST.question(),
+            REQUEST.replyBy(),
+            REQUEST.requestedAt(),
+            new InformationReply("Les statuts sont joints.", Instant.parse("2026-04-20T18:30:00Z")));
     private static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
     private static final Decision APPROVAL = new Decision.Approval(
             euros("7000.00"), new UserId("decision-maker-1"), "Het project versterkt de buurt.", DECIDED_AT);
@@ -110,12 +136,20 @@ class GrantApplicationPersistenceAdapterTest {
     @BeforeEach
     void storeTheFundingCallAndOrganisationItRefersTo() {
         jdbc.sql("""
-                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, opens_at, closes_at,
-                            total_budget, committed_amount, max_amount_per_application, version, created_at)
+                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, purpose_nl, purpose_fr,
+                            opens_at, closes_at, total_budget, committed_amount, max_amount_per_application, version, created_at)
                         VALUES (:id, 'NBH-2026', 'Buurtprojecten 2026', 'Projets de quartier 2026',
+                            'Projecten voor de buurt.', 'Des projets pour le quartier.',
                             '2026-01-15T00:00:00Z', '2026-12-31T23:00:00Z', 50000.00, 0.00, 15000.00, 0,
                             '2026-01-10T09:00:00Z')
                         """).param("id", FUNDING_CALL_ID.value()).update();
+        jdbc.sql("""
+                        INSERT INTO civicgrant.eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
+                        VALUES (:id, :callId, 0, 'Iedereen is welkom.', 'Tout le monde est bienvenu.')
+                        """)
+                .param("id", CONDITION_ID.value())
+                .param("callId", FUNDING_CALL_ID.value())
+                .update();
         organisations.save(Organisation.restore(
                 ORGANISATION_ID, new EnterpriseNumber("0202239951"), "Buurtwerk vzw", LegalForm.VZW_ASBL, CREATED_AT));
     }
@@ -205,6 +239,21 @@ class GrantApplicationPersistenceAdapterTest {
     }
 
     @Test
+    @DisplayName("doesn't call another broken constraint a conflict")
+    void doesNotCallAnotherBrokenConstraintAConflict() {
+        // given
+        jdbc.sql("DELETE FROM civicgrant.organisation").update();
+
+        // when
+        Throwable thrown = catchThrowable(() -> applications.save(draft(PROPOSAL, CREATED_AT, 0)));
+
+        // then
+        assertThat(thrown)
+                .isInstanceOf(ConstraintViolationException.class)
+                .hasMessageContaining("fk_grant_application_organisation");
+    }
+
+    @Test
     @DisplayName("saves the documents of an application and loads them back in upload order")
     void savesTheDocumentsOfAnApplicationAndLoadsThemBack() {
         // given
@@ -257,6 +306,75 @@ class GrantApplicationPersistenceAdapterTest {
                         .query(Long.class)
                         .single())
                 .isEqualTo(1L);
+    }
+
+    @Nested
+    @DisplayName("Storing a request for information")
+    class StoringARequestForInformation {
+
+        @Test
+        @DisplayName("adds the request to a stored application and loads it back with every column")
+        void addsTheRequestToAStoredApplicationAndLoadsItBack() {
+            // given
+            applications.save(submitted());
+            entityManager.clear();
+
+            // when
+            applications.save(withRequest(ApplicationStatus.INFORMATION_REQUESTED, REQUEST, 0));
+
+            // then
+            entityManager.clear();
+            assertThat(applications.findById(APPLICATION_ID))
+                    .get()
+                    .extracting(GrantApplication::status, GrantApplication::informationRequest)
+                    .containsExactly(ApplicationStatus.INFORMATION_REQUESTED, Optional.of(REQUEST));
+        }
+
+        @Test
+        @DisplayName("adds the reply to a stored request")
+        void addsTheReplyToAStoredRequest() {
+            // given
+            applications.save(submitted());
+            entityManager.clear();
+            applications.save(withRequest(ApplicationStatus.INFORMATION_REQUESTED, REQUEST, 0));
+            entityManager.clear();
+
+            // when
+            applications.save(withRequest(ApplicationStatus.SUBMITTED, ANSWERED_REQUEST, 1));
+
+            // then
+            entityManager.clear();
+            assertThat(applications.findById(APPLICATION_ID))
+                    .get()
+                    .extracting(GrantApplication::status, GrantApplication::informationRequest)
+                    .containsExactly(ApplicationStatus.SUBMITTED, Optional.of(ANSWERED_REQUEST));
+        }
+
+        @Test
+        @DisplayName("refuses a request someone else made at the same time as a conflict")
+        void refusesARequestSomeoneElseMadeAtTheSameTimeAsAConflict() {
+            // given
+            applications.save(submitted());
+            jdbc.sql("""
+                            INSERT INTO civicgrant.information_request (grant_application_id, requested_by_oid, question,
+                                reply_by, requested_at)
+                            VALUES (:id, 'assessor-2', 'Wie begeleidt het project?', :replyBy, :requestedAt)
+                            """)
+                    .param("id", APPLICATION_ID.value())
+                    .param("replyBy", REQUEST.replyBy().atOffset(ZoneOffset.UTC))
+                    .param("requestedAt", REQUEST.requestedAt().atOffset(ZoneOffset.UTC))
+                    .update();
+
+            // when
+            Throwable thrown = catchThrowable(
+                    () -> applications.save(withRequest(ApplicationStatus.INFORMATION_REQUESTED, REQUEST, 0)));
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
     }
 
     @Nested
@@ -343,6 +461,23 @@ class GrantApplicationPersistenceAdapterTest {
                     .hasMessageContaining("assessment_pkey");
         }
 
+        @Test
+        @DisplayName("refuses an assessment someone else recorded at the same time as a conflict")
+        void refusesAnAssessmentSomeoneElseRecordedAtTheSameTimeAsAConflict() {
+            // given
+            applications.save(submitted());
+            insertRejectionWithComment("Toch niet.");
+
+            // when
+            Throwable thrown = catchThrowable(() -> applications.save(assessed(APPROVAL_RECOMMENDED, 0)));
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
+
         private void insertRejectionWithComment(String comment) {
             jdbc.sql("""
                             INSERT INTO civicgrant.assessment (grant_application_id, assessor_oid, eligible,
@@ -417,19 +552,40 @@ class GrantApplicationPersistenceAdapterTest {
             applications.save(decided(APPROVAL));
 
             // when
-            Throwable thrown = catchThrowable(() -> jdbc.sql("""
+            Throwable thrown = catchThrowable(this::insertRejection);
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("decision_pkey");
+        }
+
+        @Test
+        @DisplayName("refuses a decision someone else took at the same time as a conflict")
+        void refusesADecisionSomeoneElseTookAtTheSameTimeAsAConflict() {
+            // given
+            applications.save(assessed(APPROVAL_RECOMMENDED, 0));
+            insertRejection();
+
+            // when
+            Throwable thrown = catchThrowable(() -> applications.save(decided(APPROVAL)));
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            conflict -> assertThat(conflict.code().name()).isEqualTo("CONCURRENT_UPDATE"));
+        }
+
+        private void insertRejection() {
+            jdbc.sql("""
                             INSERT INTO civicgrant.decision (grant_application_id, decision_maker_oid, outcome,
                                 granted_amount, rejection_ground, motivation, decided_at)
                             VALUES (:id, 'decision-maker-2', 'REJECTED', NULL, 'INCOMPLETE', 'Toch niet.', :decidedAt)
                             """)
                     .param("id", APPLICATION_ID.value())
                     .param("decidedAt", DECIDED_AT.atOffset(ZoneOffset.UTC))
-                    .update());
-
-            // then
-            assertThat(thrown)
-                    .isInstanceOf(DataIntegrityViolationException.class)
-                    .hasMessageContaining("decision_pkey");
+                    .update();
         }
     }
 
@@ -443,6 +599,25 @@ class GrantApplicationPersistenceAdapterTest {
 
     private static GrantApplication submitted() {
         return application(PROPOSAL, ApplicationStatus.SUBMITTED, LATER, LATER, 0, List.of(BUDGET), null);
+    }
+
+    private static GrantApplication withRequest(ApplicationStatus status, InformationRequest request, long version) {
+        return GrantApplication.restore(new GrantApplicationSnapshot(
+                APPLICATION_ID,
+                new ApplicationReference("CG-2026-000001"),
+                FUNDING_CALL_ID,
+                ORGANISATION_ID,
+                new UserId("applicant-1"),
+                PROPOSAL,
+                List.of(BUDGET),
+                status,
+                LATER,
+                request,
+                null,
+                null,
+                CREATED_AT,
+                REQUEST.requestedAt(),
+                version));
     }
 
     private static GrantApplication assessed(Assessment assessment, long version) {
@@ -465,6 +640,7 @@ class GrantApplicationPersistenceAdapterTest {
                 List.of(BUDGET),
                 status,
                 LATER,
+                null,
                 APPROVAL_RECOMMENDED,
                 decision,
                 CREATED_AT,
@@ -495,6 +671,7 @@ class GrantApplicationPersistenceAdapterTest {
                 documents,
                 status,
                 submittedAt,
+                null,
                 assessment,
                 null,
                 CREATED_AT,

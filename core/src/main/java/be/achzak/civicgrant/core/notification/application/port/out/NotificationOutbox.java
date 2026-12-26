@@ -6,6 +6,7 @@ import be.achzak.civicgrant.core.notification.domain.ApplicantNotification;
 import be.achzak.civicgrant.core.notification.domain.NotificationId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface NotificationOutbox {
 
@@ -15,6 +16,9 @@ public interface NotificationOutbox {
     List<ApplicantNotification> claimUnpublished(int limit);
 
     void markPublished(NotificationId id, Instant publishedAt);
+
+    // When the oldest unpublished one was queued; empty when all of them are published.
+    Optional<Instant> unpublishedSince();
 
     List<PublishedNotification> findPublishedAbout(ApplicationId applicationId);
 }

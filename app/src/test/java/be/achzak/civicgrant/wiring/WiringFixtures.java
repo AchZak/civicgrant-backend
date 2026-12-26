@@ -5,6 +5,7 @@ import static be.achzak.civicgrant.core.common.domain.Money.euros;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.AttachDocumentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.AttachDocumentUseCase;
@@ -15,6 +16,7 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.RecordAsse
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
+import be.achzak.civicgrant.core.grantapplication.domain.ConditionCheck;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
@@ -26,6 +28,7 @@ import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 class WiringFixtures {
@@ -59,11 +62,16 @@ class WiringFixtures {
     FundingCallId anOpenFundingCall(String reference) {
         FundingCallId id = new FundingCallId(UUID.randomUUID());
         jdbc.sql("""
-                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, opens_at, closes_at,
-                            total_budget, committed_amount, max_amount_per_application, version, created_at)
+                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, purpose_nl, purpose_fr,
+                            opens_at, closes_at, total_budget, committed_amount, max_amount_per_application, version, created_at)
                         VALUES (:id, :reference, 'Buurtprojecten', 'Projets de quartier',
+                            'Projecten voor de buurt.', 'Des projets pour le quartier.',
                             now() - interval '1 day', now() + interval '30 days', 50000.00, 0.00, 15000.00, 0, now())
                         """).param("id", id.value()).param("reference", reference).update();
+        jdbc.sql("""
+                        INSERT INTO civicgrant.eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
+                        VALUES (gen_random_uuid(), :id, 0, 'Iedereen is welkom.', 'Tout le monde est bienvenu.')
+                        """).param("id", id.value()).update();
         return id;
     }
 
@@ -88,8 +96,22 @@ class WiringFixtures {
         Actor assessor = new Actor(new UserId("assessor-1"), Set.of(Role.ASSESSOR));
         ApplicationId id = aSubmittedApplication(callReference, enterpriseNumber, applicant);
         recordAssessment.record(new RecordAssessmentCommand(
-                id, true, new Recommendation.Approve(euros("7500.00")), "Sterk buurtproject.", assessor));
+                id,
+                everyConditionMet(id),
+                new Recommendation.Approve(euros("7500.00")),
+                "Sterk buurtproject.",
+                assessor));
         return id;
+    }
+
+    Set<ConditionCheck> everyConditionMet(ApplicationId id) {
+        return jdbc.sql("""
+                        SELECT c.id FROM civicgrant.eligibility_condition c
+                        JOIN civicgrant.grant_application a ON a.funding_call_id = c.funding_call_id
+                        WHERE a.id = :id
+                        """).param("id", id.value()).query(UUID.class).stream()
+                .map(condition -> new ConditionCheck(new EligibilityConditionId(condition), true))
+                .collect(Collectors.toSet());
     }
 
     static ProjectProposal proposalTitled(String title) {

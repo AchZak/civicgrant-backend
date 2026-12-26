@@ -3,8 +3,9 @@ package be.achzak.civicgrant.core.audit.domain;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.event.DomainEvent;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
 import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallEvent;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
 import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationApproved;
@@ -16,6 +17,8 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.event.OrganisationEvent;
 import be.achzak.civicgrant.core.organisation.domain.event.OrganisationRegistered;
 import java.time.Instant;
@@ -49,12 +52,22 @@ public record AuditEntry(
     public static Optional<AuditEntry> from(FundingCallEvent event) {
         AuditSubject subject = new AuditSubject.FundingCall(event.fundingCallId());
         return switch (event) {
-            case FundingCallOpened opened ->
+            case FundingCallLaunched launched ->
                 Optional.of(entry(
                         subject,
-                        opened,
-                        AuditAction.FUNDING_CALL_OPENED,
-                        Map.of("reference", opened.reference().value(), "totalBudget", amount(opened.totalBudget()))));
+                        launched,
+                        AuditAction.FUNDING_CALL_LAUNCHED,
+                        Map.of(
+                                "reference",
+                                launched.reference().value(),
+                                "totalBudget",
+                                amount(launched.totalBudget()))));
+            case FundingCallCorrected corrected ->
+                Optional.of(entry(
+                        subject,
+                        corrected,
+                        AuditAction.FUNDING_CALL_CORRECTED,
+                        Map.of("totalBudget", amount(corrected.totalBudget()))));
             // Already recorded as APPLICATION_APPROVED, with the granted amount.
             case GrantCommitted _ -> Optional.empty();
         };
@@ -96,6 +109,13 @@ public record AuditEntry(
                         submitted,
                         AuditAction.APPLICATION_SUBMITTED,
                         Map.of("requestedAmount", amount(submitted.requestedAmount())));
+            case InformationRequested requested ->
+                entry(
+                        subject,
+                        requested,
+                        AuditAction.INFORMATION_REQUESTED,
+                        Map.of("replyBy", requested.replyBy().toString()));
+            case InformationProvided provided -> entry(subject, provided, AuditAction.INFORMATION_PROVIDED, Map.of());
             case AssessmentRecorded assessed ->
                 entry(subject, assessed, AuditAction.ASSESSMENT_RECORDED, assessmentDetails(assessed));
             case ApplicationApproved approved ->

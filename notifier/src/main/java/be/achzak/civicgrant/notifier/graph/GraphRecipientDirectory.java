@@ -13,7 +13,7 @@ import org.springframework.web.client.RestClient;
 @Component
 class GraphRecipientDirectory implements RecipientDirectory {
 
-    private static final TokenRequestContext GRAPH =
+    private static final TokenRequestContext GRAPH_TOKEN_REQUEST =
             new TokenRequestContext().addScopes("https://graph.microsoft.com/.default");
 
     private final RestClient graph;
@@ -22,7 +22,8 @@ class GraphRecipientDirectory implements RecipientDirectory {
         this.graph = builder.baseUrl("https://graph.microsoft.com/v1.0")
                 .requestInterceptor((request, body, execution) -> {
                     request.getHeaders()
-                            .setBearerAuth(identity.getTokenSync(GRAPH).getToken());
+                            .setBearerAuth(
+                                    identity.getTokenSync(GRAPH_TOKEN_REQUEST).getToken());
                     return execution.execute(request, body);
                 })
                 .build();

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -44,6 +45,9 @@ class NotifierApplicationTest {
 
     @Autowired
     private RecordingEmailSender emails;
+
+    @Autowired
+    private HttpClientSettings httpClients;
 
     @LocalServerPort
     private int port;
@@ -105,6 +109,18 @@ class NotifierApplicationTest {
             assertThat(sent).hasSize(1);
             assertThat(directory.lookupsOf(applicant)).isEqualTo(2);
         }
+    }
+
+    @Test
+    @DisplayName("doesn't wait forever for Graph")
+    void doesNotWaitForeverForGraph() {
+        // when
+        Duration connectTimeout = httpClients.connectTimeout();
+        Duration readTimeout = httpClients.readTimeout();
+
+        // then
+        assertThat(connectTimeout).isEqualTo(Duration.ofSeconds(5));
+        assertThat(readTimeout).isEqualTo(Duration.ofSeconds(10));
     }
 
     @Test

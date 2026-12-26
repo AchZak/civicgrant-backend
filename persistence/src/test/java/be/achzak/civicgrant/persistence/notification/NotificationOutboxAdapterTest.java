@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -125,6 +126,43 @@ class NotificationOutboxAdapterTest {
 
             // then
             assertThat(thrown).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("Telling since when something is waiting")
+    class WaitingSince {
+
+        @Test
+        @DisplayName("gives the moment of the oldest unpublished notification, not of an older published one")
+        void givesTheMomentOfTheOldestUnpublishedNotification() {
+            // given
+            ApplicantNotification published = aNotificationAt(NOW.minus(Duration.ofHours(1)));
+            outbox.add(published);
+            outbox.markPublished(published.id(), NOW);
+            outbox.add(aNotificationAt(NOW.plus(Duration.ofMinutes(1))));
+            outbox.add(aNotificationAt(NOW));
+
+            // when
+            Optional<Instant> since = outbox.unpublishedSince();
+
+            // then
+            assertThat(since).contains(NOW);
+        }
+
+        @Test
+        @DisplayName("gives nothing once everything is published")
+        void givesNothingOnceEverythingIsPublished() {
+            // given
+            ApplicantNotification published = aNotificationAt(NOW);
+            outbox.add(published);
+            outbox.markPublished(published.id(), NOW);
+
+            // when
+            Optional<Instant> since = outbox.unpublishedSince();
+
+            // then
+            assertThat(since).isEmpty();
         }
     }
 

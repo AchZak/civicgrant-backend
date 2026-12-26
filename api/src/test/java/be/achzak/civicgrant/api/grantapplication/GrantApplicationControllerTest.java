@@ -3,6 +3,7 @@ package be.achzak.civicgrant.api.grantapplication;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.APPLICATION_ID;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.FUNDING_CALL_ID;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.ORGANISATION_ID;
+import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.REPLY_BY;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.SUBMITTED_AT;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.aDraft;
 import static be.achzak.civicgrant.api.grantapplication.GrantApplicationFixtures.aProposal;
@@ -15,6 +16,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import be.achzak.civicgrant.api.security.ApiWebMvcTest;
+import be.achzak.civicgrant.core.common.application.paging.Page;
+import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.domain.error.ErrorCode;
 import be.achzak.civicgrant.core.common.domain.error.NotFoundException;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
@@ -27,7 +30,7 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.GetApplica
 import be.achzak.civicgrant.core.grantapplication.application.port.in.GetApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsUseCase;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
+import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
@@ -104,6 +107,7 @@ class GrantApplicationControllerTest {
                     .extractingPath("$.reference")
                     .asString()
                     .isEqualTo("CG-2026-000042");
+            assertThat(result).bodyJson().extractingPath("$.ownApplication").isEqualTo(true);
             assertThat(result).bodyJson().extractingPath("$.status").asString().isEqualTo("DRAFT");
             assertThat(result).bodyJson().doesNotHavePath("$.submittedAt");
         }
@@ -207,6 +211,7 @@ class GrantApplicationControllerTest {
                     .extractingPath("$.organisationId")
                     .asString()
                     .isEqualTo(ORGANISATION_ID.value().toString());
+            assertThat(result).bodyJson().extractingPath("$.ownApplication").isEqualTo(false);
             assertThat(result).bodyJson().extractingPath("$.status").asString().isEqualTo("SUBMITTED");
             assertThat(result)
                     .bodyJson()
@@ -296,16 +301,22 @@ class GrantApplicationControllerTest {
         void returnsAMiddlePageWithItsFiltersAsSetsAndAbsoluteLinks() {
             // given
             given(searchApplications.search(new SearchApplicationsQuery(
-                            Set.of(ApplicationStatus.SUBMITTED), Set.of(FUNDING_CALL_ID), 2, 2, actor(Role.ASSESSOR))))
-                    .willReturn(new ApplicationPage(List.of(aSummary()), 2, 2, 5));
+                            Set.of(ApplicationStatus.SUBMITTED, ApplicationStatus.INFORMATION_REQUESTED),
+                            Set.of(FUNDING_CALL_ID),
+                            ApplicationOrder.FIRST_SUBMITTED_FIRST,
+                            new PageRequest(2, 2),
+                            actor(Role.ASSESSOR))))
+                    .willReturn(new Page<>(List.of(aSummary()), 2, 2, 5));
             String filtered =
-                    "http://localhost/api/v1/applications?status=SUBMITTED&fundingCallId=" + FUNDING_CALL_ID.value();
+                    "http://localhost/api/v1/applications?status=SUBMITTED&status=INFORMATION_REQUESTED&fundingCallId="
+                            + FUNDING_CALL_ID.value() + "&sort=submittedAt";
 
             // when
             MvcTestResult result = mvc.get()
                     .uri(APPLICATIONS)
-                    .param("status", "SUBMITTED")
+                    .param("status", "SUBMITTED", "INFORMATION_REQUESTED")
                     .param("fundingCallId", FUNDING_CALL_ID.value().toString())
+                    .param("sort", "submittedAt")
                     .param("page", "2")
                     .param("pageSize", "2")
                     .with(accessToken(Role.ASSESSOR))
@@ -318,6 +329,17 @@ class GrantApplicationControllerTest {
                     .extractingPath("$.items[0].id")
                     .asString()
                     .isEqualTo(APPLICATION_ID.value().toString());
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].organisationName")
+                    .asString()
+                    .isEqualTo("Buurtwerk vzw");
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].replyBy")
+                    .asString()
+                    .satisfies(at ->
+                            assertThat(OffsetDateTime.parse(at).toInstant()).isEqualTo(REPLY_BY));
             assertThat(result).bodyJson().extractingPath("$.total").asNumber().isEqualTo(5);
             assertThat(result)
                     .bodyJson()
@@ -337,12 +359,17 @@ class GrantApplicationControllerTest {
         }
 
         @Test
-        @DisplayName("uses page 1 of 20 by default and leaves out prev and next on a single page")
-        void usesPageOneOfTwentyByDefaultAndLeavesOutPrevAndNextOnASinglePage() {
+        @DisplayName(
+                "lists the last changed first on page 1 of 20 by default and leaves out prev and next on a single page")
+        void listsTheLastChangedFirstOnPageOneOfTwentyByDefaultAndLeavesOutPrevAndNextOnASinglePage() {
             // given
-            given(searchApplications.search(
-                            new SearchApplicationsQuery(Set.of(), Set.of(), 1, 20, actor(Role.APPLICANT))))
-                    .willReturn(new ApplicationPage(List.of(aSummary()), 1, 20, 1));
+            given(searchApplications.search(new SearchApplicationsQuery(
+                            Set.of(),
+                            Set.of(),
+                            ApplicationOrder.LAST_CHANGED_FIRST,
+                            new PageRequest(1, 20),
+                            actor(Role.APPLICANT))))
+                    .willReturn(new Page<>(List.of(aSummary()), 1, 20, 1));
 
             // when
             MvcTestResult result = mvc.get()
@@ -356,7 +383,7 @@ class GrantApplicationControllerTest {
                     .bodyJson()
                     .extractingPath("$.self")
                     .asString()
-                    .isEqualTo("http://localhost/api/v1/applications?page=1&pageSize=20");
+                    .isEqualTo("http://localhost/api/v1/applications?sort=-updatedAt&page=1&pageSize=20");
             assertThat(result).bodyJson().doesNotHavePath("$.prev");
             assertThat(result).bodyJson().doesNotHavePath("$.next");
         }
@@ -365,9 +392,13 @@ class GrantApplicationControllerTest {
         @DisplayName("leaves out next on a last page that is exactly full")
         void leavesOutNextOnALastPageThatIsExactlyFull() {
             // given
-            given(searchApplications.search(
-                            new SearchApplicationsQuery(Set.of(), Set.of(), 2, 2, actor(Role.APPLICANT))))
-                    .willReturn(new ApplicationPage(List.of(aSummary(), aSummary()), 2, 2, 4));
+            given(searchApplications.search(new SearchApplicationsQuery(
+                            Set.of(),
+                            Set.of(),
+                            ApplicationOrder.LAST_CHANGED_FIRST,
+                            new PageRequest(2, 2),
+                            actor(Role.APPLICANT))))
+                    .willReturn(new Page<>(List.of(aSummary(), aSummary()), 2, 2, 4));
 
             // when
             MvcTestResult result = mvc.get()
@@ -381,6 +412,20 @@ class GrantApplicationControllerTest {
             assertThat(result).hasStatusOk();
             assertThat(result).bodyJson().hasPath("$.prev");
             assertThat(result).bodyJson().doesNotHavePath("$.next");
+        }
+
+        @Test
+        @DisplayName("answers 400 for a sort the contract doesn't name")
+        void answers400ForASortTheContractDoesNotName() {
+            // when
+            MvcTestResult result = mvc.get()
+                    .uri(APPLICATIONS)
+                    .param("sort", "projectTitle")
+                    .with(accessToken(Role.APPLICANT))
+                    .exchange();
+
+            // then
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         }
 
         @Test

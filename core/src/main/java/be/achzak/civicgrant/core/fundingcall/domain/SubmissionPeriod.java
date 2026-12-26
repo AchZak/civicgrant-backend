@@ -24,15 +24,4 @@ public record SubmissionPeriod(Instant opensAt, Instant closesAt) {
     public boolean isClosedAt(Instant moment) {
         return !moment.isBefore(closesAt);
     }
-
-    public boolean isOpenAt(Instant moment) {
-        return !isUpcomingAt(moment) && !isClosedAt(moment);
-    }
-
-    public FundingCallStatus statusAt(Instant moment) {
-        if (isUpcomingAt(moment)) {
-            return FundingCallStatus.UPCOMING;
-        }
-        return isClosedAt(moment) ? FundingCallStatus.CLOSED : FundingCallStatus.OPEN;
-    }
 }

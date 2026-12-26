@@ -9,7 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallCorrected;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.fundingcall.domain.event.GrantCommitted;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
@@ -23,6 +24,8 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationSubmit
 import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorded;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.EnterpriseNumber;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import be.achzak.civicgrant.core.organisation.domain.event.OrganisationRegistered;
@@ -147,6 +150,30 @@ class AuditEntryTest {
     }
 
     @Test
+    @DisplayName("records a request for information with its reply date, not the question")
+    void recordsARequestForInformation() {
+        // when
+        AuditEntry entry = AuditEntry.from(new InformationRequested(
+                APPLICATION, Instant.parse("2026-04-29T22:00:00Z"), anAssessor().id(), NOW));
+
+        // then
+        assertThat(entry.action()).isEqualTo(AuditAction.INFORMATION_REQUESTED);
+        assertThat(entry.details()).isEqualTo(Map.of("replyBy", "2026-04-29T22:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("records a reply without its text")
+    void recordsAReplyWithoutItsText() {
+        // when
+        AuditEntry entry = AuditEntry.from(
+                new InformationProvided(APPLICATION, anApplicant().id(), NOW));
+
+        // then
+        assertThat(entry.action()).isEqualTo(AuditAction.INFORMATION_PROVIDED);
+        assertThat(entry.details()).isEmpty();
+    }
+
+    @Test
     @DisplayName("records an approval recommendation with the proposed amount")
     void recordsApprovalRecommendation() {
         // given
@@ -201,13 +228,13 @@ class AuditEntryTest {
     }
 
     @Test
-    @DisplayName("records an opening on the funding call, with its reference and total budget, not its titles")
-    void recordsOpeningOnTheFundingCall() {
+    @DisplayName("records a launch on the funding call, with its reference and total budget, not its titles")
+    void recordsLaunchOnTheFundingCall() {
         // given
         FundingCallId call = new FundingCallId(UUID.fromString("0f6e1d1c-0002-4000-8000-000000000002"));
 
         // when
-        Optional<AuditEntry> entry = AuditEntry.from(new FundingCallOpened(
+        Optional<AuditEntry> entry = AuditEntry.from(new FundingCallLaunched(
                 call,
                 new FundingCallReference("GRN-2027"),
                 euros("80000.00"),
@@ -218,10 +245,30 @@ class AuditEntryTest {
         assertThat(entry)
                 .contains(new AuditEntry(
                         new AuditSubject.FundingCall(call),
-                        AuditAction.FUNDING_CALL_OPENED,
+                        AuditAction.FUNDING_CALL_LAUNCHED,
                         aProgrammeManager().id(),
                         NOW,
                         Map.of("reference", "GRN-2027", "totalBudget", "80000.00")));
+    }
+
+    @Test
+    @DisplayName("records a correction with the call's total budget")
+    void recordsACorrectionWithTheCallsTotalBudget() {
+        // given
+        FundingCallId call = new FundingCallId(UUID.fromString("0f6e1d1c-0002-4000-8000-000000000002"));
+
+        // when
+        Optional<AuditEntry> entry = AuditEntry.from(new FundingCallCorrected(
+                call, euros("90000.00"), aProgrammeManager().id(), NOW));
+
+        // then
+        assertThat(entry)
+                .contains(new AuditEntry(
+                        new AuditSubject.FundingCall(call),
+                        AuditAction.FUNDING_CALL_CORRECTED,
+                        aProgrammeManager().id(),
+                        NOW,
+                        Map.of("totalBudget", "90000.00")));
     }
 
     @Test

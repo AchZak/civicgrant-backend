@@ -20,6 +20,7 @@ public record GrantApplicationSnapshot(
         List<SupportingDocument> documents,
         ApplicationStatus status,
         @Nullable Instant submittedAt,
+        @Nullable InformationRequest informationRequest,
         @Nullable Assessment assessment,
         @Nullable Decision decision,
         Instant createdAt,
@@ -44,12 +45,22 @@ public record GrantApplicationSnapshot(
             throw new IllegalArgumentException("Application " + reference.value() + " is " + status
                     + (submittedAt == null ? " without" : " with") + " a submission time");
         }
+        boolean requestMatchesStatus = switch (status) {
+            case DRAFT -> informationRequest == null;
+            case SUBMITTED -> informationRequest == null || informationRequest.reply() != null;
+            case INFORMATION_REQUESTED -> informationRequest != null && informationRequest.reply() == null;
+            case ASSESSED, APPROVED, REJECTED -> true;
+        };
+        if (!requestMatchesStatus) {
+            throw new IllegalArgumentException("Application " + reference.value() + " is " + status
+                    + ", which its request for information doesn't match: " + informationRequest);
+        }
         if (ASSESSED_OR_LATER.contains(status) != (assessment != null)) {
             throw new IllegalArgumentException("Application " + reference.value() + " is " + status
                     + (assessment == null ? " without" : " with") + " an assessment");
         }
         boolean decisionMatchesStatus = switch (status) {
-            case DRAFT, SUBMITTED, ASSESSED -> decision == null;
+            case DRAFT, SUBMITTED, INFORMATION_REQUESTED, ASSESSED -> decision == null;
             case APPROVED -> decision instanceof Decision.Approval;
             case REJECTED -> decision instanceof Decision.Rejection;
         };

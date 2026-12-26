@@ -25,6 +25,7 @@ record NotificationMessage(
 
     enum Kind {
         APPLICATION_RECEIVED,
+        INFORMATION_REQUESTED,
         DECISION_AVAILABLE
     }
 

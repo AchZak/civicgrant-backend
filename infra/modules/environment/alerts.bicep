@@ -1,4 +1,4 @@
-@description('Environment name: tst, acc or prd. Part of the rule names.')
+@description('Environment name: tst or prd. Part of the rule names.')
 param environmentName string
 
 @description('Tags applied to the alert rules.')
@@ -106,6 +106,54 @@ resource deadLettersAlert 'Microsoft.Insights/metricAlerts@2026-01-01' = {
               ]
             }
           ]
+        }
+      ]
+    }
+
+    actions: [
+      {
+        actionGroupId: actionGroupId
+      }
+    ]
+  }
+}
+
+resource waitingNotificationsAlert 'Microsoft.Insights/metricAlerts@2026-01-01' = {
+  name: 'alert-civicgrant-${environmentName}-waiting-notifications'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'A notification has waited more than 3 minutes to reach Service Bus, although the API retries every minute.'
+    severity: 2
+    enabled: true
+    scopes: [
+      applicationInsightsId
+    ]
+
+    evaluationFrequency: 'PT1M'
+    windowSize: 'PT5M'
+    autoMitigate: true
+
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'waiting-notifications'
+          metricNamespace: 'Azure.ApplicationInsights'
+
+          // OutboxMetrics' gauge, in seconds. Azure Monitor turns the dots into underscores.
+          metricName: 'civicgrant_notifications_waiting'
+
+          // Minimum: after a cold start the first reading can be high, until the first retry.
+          timeAggregation: 'Minimum'
+          operator: 'GreaterThan'
+
+          // Under the five minutes a replica outlives its last request: without one nothing is measured.
+          threshold: 180
+
+          // Azure forgets a metric that no replica sends for a few days, and then refuses the rule.
+          skipMetricValidation: true
         }
       ]
     }

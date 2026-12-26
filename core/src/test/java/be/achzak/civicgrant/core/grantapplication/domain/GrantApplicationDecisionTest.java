@@ -18,6 +18,7 @@ import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationApproved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.ApplicationRejected;
 import java.time.Instant;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,12 @@ class GrantApplicationDecisionTest {
             // given
             GrantApplication application = anAssessedApplication()
                     .withAssessment(new Assessment(
-                            anAssessor().id(), true, new Recommendation.Reject(), "Twijfelachtig plan.", ASSESSED_AT))
+                            anAssessor().id(),
+                            Set.of(),
+                            true,
+                            new Recommendation.Reject(),
+                            "Twijfelachtig plan.",
+                            ASSESSED_AT))
                     .build();
 
             // when
@@ -100,7 +106,7 @@ class GrantApplicationDecisionTest {
             // given
             GrantApplication application = anAssessedApplication()
                     .withAssessment(new Assessment(
-                            anAssessor().id(), false, new Recommendation.Reject(), "Geen vzw.", ASSESSED_AT))
+                            anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Geen vzw.", ASSESSED_AT))
                     .build();
 
             // when
@@ -208,6 +214,27 @@ class GrantApplicationDecisionTest {
                             aDecisionMaker().id(),
                             MOTIVATION,
                             NOW));
+        }
+
+        @Test
+        @DisplayName("may reject as ineligible what the assessor found eligible")
+        void mayRejectAsIneligibleWhatTheAssessorFoundEligible() {
+            // given
+            GrantApplication application = anAssessedApplication()
+                    .withAssessment(new Assessment(
+                            anAssessor().id(),
+                            Set.of(),
+                            true,
+                            new Recommendation.Approve(euros("8000.00")),
+                            "Voldoet aan alle voorwaarden.",
+                            ASSESSED_AT))
+                    .build();
+
+            // when
+            application.reject(RejectionGround.INELIGIBLE, MOTIVATION, aDecisionMaker(), NOW);
+
+            // then
+            assertThat(application.status()).isEqualTo(ApplicationStatus.REJECTED);
         }
 
         @Test

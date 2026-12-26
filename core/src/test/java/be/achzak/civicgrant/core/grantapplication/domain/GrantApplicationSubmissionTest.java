@@ -118,6 +118,35 @@ class GrantApplicationSubmissionTest {
     }
 
     @Test
+    @DisplayName("accepts a submission while one cent is left of the call's budget")
+    void acceptsSubmissionWhileOneCentIsLeftOfTheBudget() {
+        // given
+        FundingCall almostSpent =
+                aFundingCall().withCommitted(euros("49999.99")).build();
+        GrantApplication application = aDraftApplication().forCall(almostSpent).build();
+
+        // when
+        application.submit(almostSpent, anApplicant(), NOW);
+
+        // then
+        assertThat(application.status()).isEqualTo(ApplicationStatus.SUBMITTED);
+    }
+
+    @Test
+    @DisplayName("rejects a submission once nothing is left of the call's budget")
+    void rejectsSubmissionOnceNothingIsLeftOfTheBudget() {
+        // given
+        FundingCall spent = aFundingCall().withCommitted(euros("50000.00")).build();
+        GrantApplication application = aDraftApplication().forCall(spent).build();
+
+        // when
+        Throwable thrown = catchThrowable(() -> application.submit(spent, anApplicant(), NOW));
+
+        // then
+        assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("FUNDING_CALL_BUDGET_EXHAUSTED");
+    }
+
+    @Test
     @DisplayName("rejects a draft without supporting documents")
     void rejectsDraftWithoutSupportingDocuments() {
         // given

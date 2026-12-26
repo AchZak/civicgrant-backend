@@ -6,15 +6,22 @@ import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplication
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.APPLICATION_NOT_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.ASSESSMENT_NOT_FOUND;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.CONFLICT_OF_INTEREST;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_ALREADY_ATTACHED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_ALREADY_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_NOT_FOUND;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_BUDGET_EXHAUSTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_CLOSED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INELIGIBLE_APPLICATION_CANNOT_BE_APPROVED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_ALREADY_REQUESTED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_NOT_AWAITED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.INFORMATION_STILL_AWAITED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.NOT_THE_APPLICANT;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.REQUESTED_AMOUNT_EXCEEDS_CAP;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SEPARATION_OF_DUTIES;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SUBMISSION_AFTER_CLOSING_DATE;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SUBMISSION_BEFORE_OPENING_DATE;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.SUPPORTING_DOCUMENT_REQUIRED;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.TOO_MANY_DOCUMENTS;
 
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.error.BusinessRuleViolationException;
@@ -36,6 +43,8 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import be.achzak.civicgrant.core.organisation.domain.Organisation;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
@@ -43,9 +52,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class GrantApplication {
+
+    private static final int MAX_DOCUMENTS = 10;
 
     private final ApplicationId id;
     private final ApplicationReference reference;
@@ -56,6 +69,7 @@ public final class GrantApplication {
     private final List<SupportingDocument> documents;
     private ApplicationStatus status;
     private @Nullable Instant submittedAt;
+    private @Nullable InformationRequest informationRequest;
     private @Nullable Assessment assessment;
     private @Nullable Decision decision;
     private final Instant createdAt;
@@ -73,6 +87,7 @@ public final class GrantApplication {
         this.documents = new ArrayList<>(snapshot.documents());
         this.status = snapshot.status();
         this.submittedAt = snapshot.submittedAt();
+        this.informationRequest = snapshot.informationRequest();
         this.assessment = snapshot.assessment();
         this.decision = snapshot.decision();
         this.createdAt = snapshot.createdAt();
@@ -100,6 +115,7 @@ public final class GrantApplication {
                 proposal,
                 List.of(),
                 ApplicationStatus.DRAFT,
+                null,
                 null,
                 null,
                 null,
@@ -134,11 +150,15 @@ public final class GrantApplication {
             Actor actor,
             Instant now) {
         ensureActingApplicant(actor);
-        ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
         ensureSameCall(fundingCall);
-        ensureAcceptsDrafts(fundingCall, now);
+        if (status != ApplicationStatus.INFORMATION_REQUESTED) {
+            ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
+            ensureAcceptsDrafts(fundingCall, now);
+        }
+        ensureRoomForAnotherDocument();
         SupportingDocument document =
                 SupportingDocument.upload(fileName, declaredContentType, content, actor.id(), now);
+        ensureNotAttachedYet(document);
         documents.add(document);
         updatedAt = now;
         events.add(new DocumentAttached(id, document.id(), actor.id(), now));
@@ -147,10 +167,16 @@ public final class GrantApplication {
 
     public void removeDocument(DocumentId documentId, Actor actor, Instant now) {
         ensureActingApplicant(actor);
-        ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
-        if (!documents.removeIf(document -> document.id().equals(documentId))) {
-            throw documentNotFound(documentId);
+        if (status != ApplicationStatus.INFORMATION_REQUESTED) {
+            ensureStatus(ApplicationStatus.DRAFT, APPLICATION_NOT_DRAFT);
         }
+        SupportingDocument document = document(documentId, actor);
+        if (isSubmitted(document)) {
+            throw new ConflictException(
+                    DOCUMENT_ALREADY_SUBMITTED,
+                    "Document " + documentId.value() + " was submitted with application " + reference.value());
+        }
+        documents.remove(document);
         updatedAt = now;
         events.add(new DocumentRemoved(id, documentId, actor.id(), now));
     }
@@ -160,7 +186,9 @@ public final class GrantApplication {
         return documents.stream()
                 .filter(document -> document.id().equals(documentId))
                 .findFirst()
-                .orElseThrow(() -> documentNotFound(documentId));
+                .orElseThrow(() -> new NotFoundException(
+                        DOCUMENT_NOT_FOUND,
+                        "Document " + documentId.value() + " not found in application " + reference.value()));
     }
 
     public Assessment assessmentFor(Actor reader) {
@@ -171,12 +199,6 @@ public final class GrantApplication {
                     ASSESSMENT_NOT_FOUND, "Application " + reference.value() + " hasn't been assessed");
         }
         return assessment;
-    }
-
-    private NotFoundException documentNotFound(DocumentId documentId) {
-        return new NotFoundException(
-                DOCUMENT_NOT_FOUND,
-                "Document " + documentId.value() + " not found in application " + reference.value());
     }
 
     public void submit(FundingCall fundingCall, Actor actor, Instant now) {
@@ -194,6 +216,7 @@ public final class GrantApplication {
                     SUBMISSION_AFTER_CLOSING_DATE,
                     "Funding call " + fundingCall.reference().value() + " closed at " + period.closesAt());
         }
+        ensureBudgetLeft(fundingCall);
         if (documents.isEmpty()) {
             throw new BusinessRuleViolationException(
                     SUPPORTING_DOCUMENT_REQUIRED,
@@ -206,16 +229,53 @@ public final class GrantApplication {
         events.add(new ApplicationSubmitted(id, proposal.requestedAmount(), actor.id(), now));
     }
 
-    public void recordAssessment(
-            boolean eligible, Recommendation recommendation, String comment, Actor assessor, Instant now) {
+    public void requestInformation(String question, Instant replyBy, Actor assessor, Instant now) {
         ensureVisibleTo(assessor);
         ensureNotTheApplicant(assessor);
+        if (informationRequest != null) {
+            throw new ConflictException(
+                    INFORMATION_ALREADY_REQUESTED,
+                    "Information about application " + reference.value() + " has already been requested");
+        }
         ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
-        assessment =
-                Assessment.record(assessor.id(), eligible, recommendation, comment, proposal.requestedAmount(), now);
+        informationRequest = InformationRequest.ask(assessor.id(), question, replyBy, now);
+        status = ApplicationStatus.INFORMATION_REQUESTED;
+        updatedAt = now;
+        events.add(new InformationRequested(id, replyBy, assessor.id(), now));
+    }
+
+    public void replyToInformationRequest(String answer, Actor actor, Instant now) {
+        ensureActingApplicant(actor);
+        ensureStatus(ApplicationStatus.INFORMATION_REQUESTED, INFORMATION_NOT_AWAITED);
+        informationRequest = openInformationRequest().answeredWith(InformationReply.give(answer, now));
+        status = ApplicationStatus.SUBMITTED;
+        updatedAt = now;
+        events.add(new InformationProvided(id, actor.id(), now));
+    }
+
+    public void recordAssessment(
+            FundingCall fundingCall,
+            Set<ConditionCheck> conditionChecks,
+            Recommendation recommendation,
+            String comment,
+            Actor assessor,
+            Instant now) {
+        ensureVisibleTo(assessor);
+        ensureNotTheApplicant(assessor);
+        ensureAssessableAt(now);
+        ensureSameCall(fundingCall);
+        Assessment recorded = Assessment.record(
+                assessor.id(),
+                fundingCall.conditions(),
+                conditionChecks,
+                recommendation,
+                comment,
+                proposal.requestedAmount(),
+                now);
+        assessment = recorded;
         status = ApplicationStatus.ASSESSED;
         updatedAt = now;
-        events.add(new AssessmentRecorded(id, eligible, recommendation, assessor.id(), now));
+        events.add(new AssessmentRecorded(id, recorded.eligible(), recommendation, assessor.id(), now));
     }
 
     public void approve(Money grantedAmount, String motivation, Actor decisionMaker, Instant now) {
@@ -291,6 +351,49 @@ public final class GrantApplication {
         }
     }
 
+    private void ensureAssessableAt(Instant now) {
+        if (status != ApplicationStatus.INFORMATION_REQUESTED) {
+            ensureStatus(ApplicationStatus.SUBMITTED, APPLICATION_NOT_SUBMITTED);
+            return;
+        }
+        InformationRequest request = openInformationRequest();
+        if (!request.isOverdueAt(now)) {
+            throw new ConflictException(
+                    INFORMATION_STILL_AWAITED,
+                    "The applicant of application " + reference.value() + " can reply until " + request.replyBy());
+        }
+    }
+
+    private InformationRequest openInformationRequest() {
+        return Objects.requireNonNull(informationRequest, "an application waiting for information has its request");
+    }
+
+    private void ensureRoomForAnotherDocument() {
+        long notYetSubmitted = documentsNotYetSubmitted().count();
+        if (notYetSubmitted >= MAX_DOCUMENTS) {
+            throw new BusinessRuleViolationException(
+                    TOO_MANY_DOCUMENTS,
+                    "Application " + reference.value() + " already has " + notYetSubmitted + " new documents");
+        }
+    }
+
+    private void ensureNotAttachedYet(SupportingDocument document) {
+        if (documentsNotYetSubmitted().anyMatch(document::hasSameNameAs)) {
+            throw new ConflictException(
+                    DOCUMENT_ALREADY_ATTACHED,
+                    "Application " + reference.value() + " already has a document called " + document.fileName());
+        }
+    }
+
+    // Submitted documents can't be removed, so they take no room from the reply and no name from a corrected version.
+    private Stream<SupportingDocument> documentsNotYetSubmitted() {
+        return documents.stream().filter(document -> !isSubmitted(document));
+    }
+
+    private boolean isSubmitted(SupportingDocument document) {
+        return submittedAt != null && !document.uploadedAt().isAfter(submittedAt);
+    }
+
     private void ensureSameCall(FundingCall fundingCall) {
         if (!fundingCallId.equals(fundingCall.id())) {
             throw new IllegalArgumentException(
@@ -304,6 +407,16 @@ public final class GrantApplication {
                     FUNDING_CALL_CLOSED,
                     "Funding call " + fundingCall.reference().value() + " closed at "
                             + fundingCall.submissionPeriod().closesAt());
+        }
+        ensureBudgetLeft(fundingCall);
+    }
+
+    private static void ensureBudgetLeft(FundingCall fundingCall) {
+        if (fundingCall.isBudgetExhausted()) {
+            throw new BusinessRuleViolationException(
+                    FUNDING_CALL_BUDGET_EXHAUSTED,
+                    "Nothing is left of the budget of funding call "
+                            + fundingCall.reference().value());
         }
     }
 
@@ -357,6 +470,10 @@ public final class GrantApplication {
 
     public Optional<Instant> submittedAt() {
         return Optional.ofNullable(submittedAt);
+    }
+
+    public Optional<InformationRequest> informationRequest() {
+        return Optional.ofNullable(informationRequest);
     }
 
     public Optional<Assessment> assessment() {

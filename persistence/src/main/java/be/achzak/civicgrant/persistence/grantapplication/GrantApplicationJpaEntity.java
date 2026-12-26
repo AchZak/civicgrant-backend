@@ -74,8 +74,11 @@ class GrantApplicationJpaEntity {
     @OrderBy("uploadedAt, id")
     private List<SupportingDocumentJpaEntity> documents = new ArrayList<>();
 
-    // The assessment and decision rows hold the foreign key, so they own the association and are
-    // inserted after this one.
+    // These rows hold the foreign key, so they own the association and are inserted after this one.
+    @Setter(AccessLevel.PACKAGE)
+    @OneToOne(mappedBy = "grantApplication", cascade = CascadeType.ALL)
+    private @Nullable InformationRequestJpaEntity informationRequest;
+
     @Setter(AccessLevel.PACKAGE)
     @OneToOne(mappedBy = "grantApplication", cascade = CascadeType.ALL)
     private @Nullable AssessmentJpaEntity assessment;

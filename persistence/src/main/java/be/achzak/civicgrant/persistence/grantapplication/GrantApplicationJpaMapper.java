@@ -2,15 +2,18 @@ package be.achzak.civicgrant.persistence.grantapplication;
 
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityConditionId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
 import be.achzak.civicgrant.core.grantapplication.domain.Assessment;
+import be.achzak.civicgrant.core.grantapplication.domain.ConditionCheck;
 import be.achzak.civicgrant.core.grantapplication.domain.Decision;
 import be.achzak.civicgrant.core.grantapplication.domain.DocumentId;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationSnapshot;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationReply;
+import be.achzak.civicgrant.core.grantapplication.domain.InformationRequest;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.grantapplication.domain.Recommendation;
 import be.achzak.civicgrant.core.grantapplication.domain.SupportingDocument;
@@ -44,24 +47,12 @@ final class GrantApplicationJpaMapper {
                         .toList(),
                 entity.getStatus(),
                 entity.getSubmittedAt(),
+                entity.getInformationRequest() == null ? null : toDomain(entity.getInformationRequest()),
                 entity.getAssessment() == null ? null : toDomain(entity.getAssessment()),
                 entity.getDecision() == null ? null : toDomain(entity.getDecision()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
                 entity.getVersion()));
-    }
-
-    static ApplicationSummary toSummary(GrantApplicationSummaryRow row) {
-        return new ApplicationSummary(
-                new ApplicationId(row.id()),
-                new ApplicationReference(row.reference()),
-                new FundingCallId(row.fundingCallId()),
-                new OrganisationId(row.organisationId()),
-                row.status(),
-                row.projectTitle(),
-                new Money(row.requestedAmount()),
-                row.submittedAt(),
-                row.updatedAt());
     }
 
     static GrantApplicationJpaEntity toEntity(GrantApplication application) {
@@ -87,6 +78,7 @@ final class GrantApplicationJpaMapper {
         entity.setSubmittedAt(application.submittedAt().orElse(null));
         entity.setUpdatedAt(application.updatedAt());
         updateDocuments(entity, application);
+        application.informationRequest().ifPresent(request -> updateInformationRequest(entity, request));
         if (entity.getAssessment() == null) {
             application
                     .assessment()
@@ -96,6 +88,46 @@ final class GrantApplicationJpaMapper {
         if (entity.getDecision() == null) {
             application.decision().map(decision -> toEntity(entity, decision)).ifPresent(entity::setDecision);
         }
+    }
+
+    private static void updateInformationRequest(GrantApplicationJpaEntity application, InformationRequest request) {
+        InformationRequestJpaEntity entity = application.getInformationRequest();
+        if (entity == null) {
+            entity = toEntity(application, request);
+            application.setInformationRequest(entity);
+        }
+        InformationReply reply = request.reply();
+        if (reply != null) {
+            entity.setAnswer(reply.answer());
+            entity.setRepliedAt(reply.repliedAt());
+        }
+    }
+
+    private static InformationRequestJpaEntity toEntity(
+            GrantApplicationJpaEntity application, InformationRequest request) {
+        return new InformationRequestJpaEntity(
+                application,
+                request.requestedBy().value(),
+                request.question(),
+                request.replyBy(),
+                request.requestedAt());
+    }
+
+    private static InformationRequest toDomain(InformationRequestJpaEntity entity) {
+        return new InformationRequest(
+                new UserId(entity.getRequestedByOid()),
+                entity.getQuestion(),
+                entity.getReplyBy(),
+                entity.getRequestedAt(),
+                replyOf(entity));
+    }
+
+    private static @Nullable InformationReply replyOf(InformationRequestJpaEntity entity) {
+        String answer = entity.getAnswer();
+        return answer == null
+                ? null
+                : new InformationReply(
+                        answer, Objects.requireNonNull(entity.getRepliedAt(), "an answer is stored with its moment"));
     }
 
     private static DecisionJpaEntity toEntity(GrantApplicationJpaEntity application, Decision decision) {
@@ -155,14 +187,19 @@ final class GrantApplicationJpaMapper {
             Assessment assessment,
             AssessmentRecommendation recommendation,
             @Nullable BigDecimal proposedAmount) {
-        return new AssessmentJpaEntity(
-                application,
-                assessment.assessor().value(),
-                assessment.eligible(),
-                recommendation,
-                proposedAmount,
-                assessment.comment(),
-                assessment.assessedAt());
+        return AssessmentJpaEntity.builder()
+                .grantApplication(application)
+                .assessorOid(assessment.assessor().value())
+                .conditionChecks(assessment.conditionChecks().stream()
+                        .map(check ->
+                                new ConditionCheckEmbeddable(check.conditionId().value(), check.met()))
+                        .collect(Collectors.toSet()))
+                .eligible(assessment.eligible())
+                .recommendation(recommendation)
+                .proposedAmount(proposedAmount)
+                .comment(assessment.comment())
+                .assessedAt(assessment.assessedAt())
+                .build();
     }
 
     private static Assessment toDomain(AssessmentJpaEntity entity) {
@@ -174,6 +211,10 @@ final class GrantApplicationJpaMapper {
         };
         return new Assessment(
                 new UserId(entity.getAssessorOid()),
+                entity.getConditionChecks().stream()
+                        .map(check -> new ConditionCheck(
+                                new EligibilityConditionId(check.eligibilityConditionId()), check.met()))
+                        .collect(Collectors.toSet()),
                 entity.isEligible(),
                 recommendation,
                 entity.getComment(),

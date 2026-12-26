@@ -4,19 +4,23 @@ import static java.time.ZoneOffset.UTC;
 
 import be.achzak.civicgrant.api.generated.model.ApplicationDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationPageDto;
+import be.achzak.civicgrant.api.generated.model.ApplicationSortDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationStatusDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationSummaryDto;
 import be.achzak.civicgrant.api.generated.model.CreateApplicationRequestDto;
 import be.achzak.civicgrant.api.generated.model.LanguageDto;
 import be.achzak.civicgrant.api.generated.model.ProjectProposalDto;
 import be.achzak.civicgrant.api.generated.model.SubmissionDto;
+import be.achzak.civicgrant.api.paging.PageLinks;
+import be.achzak.civicgrant.core.common.application.paging.Page;
+import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.domain.Money;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.CreateApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.EditApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
+import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationStatus;
@@ -24,11 +28,11 @@ import be.achzak.civicgrant.core.grantapplication.domain.GrantApplication;
 import be.achzak.civicgrant.core.grantapplication.domain.Language;
 import be.achzak.civicgrant.core.grantapplication.domain.ProjectProposal;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
-import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 final class GrantApplicationApiMapper {
@@ -48,10 +52,27 @@ final class GrantApplicationApiMapper {
     }
 
     static SearchApplicationsQuery toQuery(
-            @Nullable ApplicationStatusDto status, @Nullable UUID fundingCallId, int page, int pageSize, Actor actor) {
-        Set<ApplicationStatus> statuses = status == null ? Set.of() : Set.of(ApplicationStatus.valueOf(status.name()));
+            @Nullable List<ApplicationStatusDto> status,
+            @Nullable UUID fundingCallId,
+            ApplicationSortDto sort,
+            int page,
+            int pageSize,
+            Actor actor) {
+        Set<ApplicationStatus> statuses = status == null
+                ? Set.of()
+                : status.stream()
+                        .map(dto -> ApplicationStatus.valueOf(dto.name()))
+                        .collect(Collectors.toUnmodifiableSet());
         Set<FundingCallId> fundingCalls = fundingCallId == null ? Set.of() : Set.of(new FundingCallId(fundingCallId));
-        return new SearchApplicationsQuery(statuses, fundingCalls, page, pageSize, actor);
+        return new SearchApplicationsQuery(
+                statuses, fundingCalls, toDomain(sort), new PageRequest(page, pageSize), actor);
+    }
+
+    private static ApplicationOrder toDomain(ApplicationSortDto sort) {
+        return switch (sort) {
+            case _UPDATED_AT -> ApplicationOrder.LAST_CHANGED_FIRST;
+            case SUBMITTED_AT -> ApplicationOrder.FIRST_SUBMITTED_FIRST;
+        };
     }
 
     static ProjectProposal toDomain(ProjectProposalDto proposal) {
@@ -63,12 +84,13 @@ final class GrantApplicationApiMapper {
                 Language.valueOf(proposal.getLanguage().name()));
     }
 
-    static ApplicationDto toDto(GrantApplication application) {
+    static ApplicationDto toDto(GrantApplication application, Actor reader) {
         ApplicationDto dto = new ApplicationDto(
                 application.id().value(),
                 application.reference().value(),
                 application.fundingCallId().value(),
                 application.organisationId().value(),
+                application.applicant().equals(reader.id()),
                 toDto(application.status()),
                 toDto(application.proposal()),
                 application.documents().stream()
@@ -77,22 +99,19 @@ final class GrantApplicationApiMapper {
                 application.createdAt().atOffset(UTC),
                 application.updatedAt().atOffset(UTC));
         application.submittedAt().ifPresent(submittedAt -> dto.setSubmittedAt(submittedAt.atOffset(UTC)));
+        application.informationRequest().map(InformationRequestApiMapper::toDto).ifPresent(dto::setInformationRequest);
         return dto;
     }
 
-    static ApplicationPageDto toDto(ApplicationPage page, IntFunction<URI> linkToPage) {
+    static ApplicationPageDto toDto(Page<ApplicationSummary> page, PageLinks links) {
         ApplicationPageDto dto = new ApplicationPageDto(
                 page.items().stream().map(GrantApplicationApiMapper::toDto).toList(),
                 page.page(),
                 page.pageSize(),
                 page.total(),
-                linkToPage.apply(page.page()));
-        if ((long) page.page() * page.pageSize() < page.total()) {
-            dto.setNext(linkToPage.apply(page.page() + 1));
-        }
-        if (page.page() > 1) {
-            dto.setPrev(linkToPage.apply(page.page() - 1));
-        }
+                links.self());
+        dto.setNext(links.next());
+        dto.setPrev(links.prev());
         return dto;
     }
 
@@ -119,12 +138,16 @@ final class GrantApplicationApiMapper {
                 summary.reference().value(),
                 summary.fundingCallId().value(),
                 summary.organisationId().value(),
+                summary.organisationName(),
                 toDto(summary.status()),
                 summary.projectTitle(),
                 summary.requestedAmount().amount(),
                 summary.updatedAt().atOffset(UTC));
         if (summary.submittedAt() != null) {
             dto.setSubmittedAt(summary.submittedAt().atOffset(UTC));
+        }
+        if (summary.replyBy() != null) {
+            dto.setReplyBy(summary.replyBy().atOffset(UTC));
         }
         return dto;
     }

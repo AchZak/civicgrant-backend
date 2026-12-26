@@ -1,5 +1,6 @@
-# Deploys one Azure environment as a Deployment Stack, then checks the API's health and revision.
-# Called by CI for tst and by Release for prd, so every environment is deployed by the same steps.
+# Verifies both images' provenance, deploys one Azure environment as a Deployment Stack, then
+# checks the API's health and revision. Called by CI for tst and by Release for prd, so every
+# environment is deployed by the same steps.
 name: Deploy environment
 
 on:
@@ -11,6 +12,10 @@ on:
         required: true
       commit:
         description: Full SHA of the commit the images were built from, shown on the stack.
+        type: string
+        required: true
+      ci-run-id:
+        description: Id of the CI run that built the images. Its images artifact holds their manifests.
         type: string
         required: true
       app-image-digest:
@@ -50,6 +55,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
+      attestations: read
     # infra/environment.<name>.bicepparam reads these with readEnvironmentVariable().
     env:
       ENVIRONMENT_NAME: ${{ inputs.environment }}
@@ -96,6 +103,37 @@ jobs:
             fi
           done
           exit "$missing"
+
+      - name: Download image manifests
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+          run-id: ${{ inputs.ci-run-id }}
+          github-token: ${{ github.token }}
+
+      # An image's digest is its manifest's SHA-256, so the attestation can be checked against
+      # the manifest file: the deploy identity has no rights on the registry.
+      - name: Verify image provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFESTS: ${{ runner.temp }}/images
+        run: |
+          verify() {
+            local manifest="$MANIFESTS/$1" digest="$2"
+            if ! echo "${digest#sha256:}  $manifest" | sha256sum --check --status; then
+              echo "::error::$1 isn't the manifest of $digest."
+              return 1
+            fi
+            gh attestation verify "$manifest" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yaml" \
+              --source-ref refs/heads/develop \
+              --source-digest "$COMMIT" \
+              --deny-self-hosted-runners
+          }
+          verify app-manifest.json "$APP_IMAGE_DIGEST"
+          verify notifier-manifest.json "$NOTIFIER_IMAGE_DIGEST"
 
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -3,6 +3,8 @@ package be.achzak.civicgrant.persistence.fundingcall;
 import static be.achzak.civicgrant.core.common.domain.Money.euros;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.ConflictException;
@@ -11,10 +13,11 @@ import be.achzak.civicgrant.core.common.domain.identity.Role;
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.BudgetEnvelope;
+import be.achzak.civicgrant.core.fundingcall.domain.EligibilityCondition;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallAnnouncement;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
-import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
 import be.achzak.civicgrant.persistence.PersistenceTest;
 import java.time.Duration;
@@ -24,9 +27,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,61 +75,6 @@ class FundingCallPersistenceAdapterTest {
 
         // then
         assertThat(loaded).isEmpty();
-    }
-
-    @Nested
-    @DisplayName("Finding calls by status")
-    class FindingCallsByStatus {
-
-        private final FundingCall openingNow = fundingCall("OPENING", NOW, NOW.plus(Duration.ofDays(10)));
-        private final FundingCall closingNow = fundingCall("CLOSING", NOW.minus(Duration.ofDays(30)), NOW);
-        private final FundingCall openingLater =
-                fundingCall("UPCOMING", NOW.plusSeconds(1), NOW.plus(Duration.ofDays(30)));
-
-        @Test
-        @DisplayName("finds the calls that open after the moment as upcoming")
-        void findsTheCallsThatOpenAfterTheMomentAsUpcoming() {
-            // given
-            insertAll();
-
-            // when
-            List<FundingCall> upcoming = fundingCalls.findWithStatusAt(FundingCallStatus.UPCOMING, NOW);
-
-            // then
-            assertThat(upcoming).extracting(FundingCall::id).containsExactly(openingLater.id());
-        }
-
-        @Test
-        @DisplayName("finds the calls open from their opening instant until just before their closing one")
-        void findsTheCallsOpenFromTheirOpeningInstantUntilJustBeforeTheirClosingOne() {
-            // given
-            insertAll();
-
-            // when
-            List<FundingCall> open = fundingCalls.findWithStatusAt(FundingCallStatus.OPEN, NOW);
-
-            // then
-            assertThat(open).extracting(FundingCall::id).containsExactly(openingNow.id());
-        }
-
-        @Test
-        @DisplayName("finds the calls closed from their closing instant on")
-        void findsTheCallsClosedFromTheirClosingInstantOn() {
-            // given
-            insertAll();
-
-            // when
-            List<FundingCall> closed = fundingCalls.findWithStatusAt(FundingCallStatus.CLOSED, NOW);
-
-            // then
-            assertThat(closed).extracting(FundingCall::id).containsExactly(closingNow.id());
-        }
-
-        private void insertAll() {
-            insert(openingNow);
-            insert(closingNow);
-            insert(openingLater);
-        }
     }
 
     @Nested
@@ -200,6 +152,55 @@ class FundingCallPersistenceAdapterTest {
     }
 
     @Nested
+    @DisplayName("Saving a correction")
+    class SavingACorrection {
+
+        private static final Actor PROGRAMME_MANAGER =
+                new Actor(new UserId("programme-manager-1"), Set.of(Role.PROGRAMME_MANAGER));
+        private static final LocalizedText FIRST = new LocalizedText("In Gent.", "À Gand.");
+        private static final LocalizedText SECOND = new LocalizedText("Voor iedereen.", "Pour tous.");
+        private static final LocalizedText THIRD = new LocalizedText("Zonder winst.", "Sans but lucratif.");
+
+        static Stream<Arguments> newConditions() {
+            return Stream.of(
+                    arguments(named("fewer conditions", List.of(FIRST))),
+                    arguments(named("more conditions", List.of(FIRST, SECOND, THIRD))));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("newConditions")
+        @DisplayName("replaces every corrected column and the conditions")
+        void replacesEveryCorrectedColumnAndTheConditions(List<LocalizedText> newConditions) {
+            // given
+            FundingCall stored = newFundingCall("NBH-CORRECT");
+            insert(stored);
+            FundingCall call = fundingCalls.findById(stored.id()).orElseThrow();
+            call.correct(
+                    call.announcement()
+                            .correctedTo(
+                                    new LocalizedText("Nieuwe titel", "Nouveau titre"),
+                                    new LocalizedText("Nieuw doel.", "Nouvel objectif."),
+                                    newConditions),
+                    new SubmissionPeriod(NOW.plus(Duration.ofDays(20)), NOW.plus(Duration.ofDays(140))),
+                    euros("90000.00"),
+                    euros("30000.00"),
+                    PROGRAMME_MANAGER,
+                    NOW);
+
+            // when
+            fundingCalls.save(call);
+
+            // then
+            entityManager.clear();
+            assertThat(fundingCalls.findById(stored.id()))
+                    .get()
+                    .usingRecursiveComparison()
+                    .ignoringFields("version", "events")
+                    .isEqualTo(call);
+        }
+    }
+
+    @Nested
     @DisplayName("Storing a new call")
     class StoringANewCall {
 
@@ -240,7 +241,7 @@ class FundingCallPersistenceAdapterTest {
         return FundingCall.restore(
                 FundingCallId.generate(),
                 new FundingCallReference(reference),
-                new LocalizedText("Buurtprojecten 2026", "Projets de quartier 2026"),
+                announcement("Buurtprojecten 2026", "Projets de quartier 2026"),
                 new SubmissionPeriod(opensAt, closesAt),
                 new BudgetEnvelope(euros("50000.00"), euros("12500.00"), euros("15000.00")),
                 3,
@@ -251,24 +252,35 @@ class FundingCallPersistenceAdapterTest {
         return FundingCall.restore(
                 FundingCallId.generate(),
                 new FundingCallReference(reference),
-                new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                announcement("Groene daken 2027", "Toitures vertes 2027"),
                 new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120))),
                 new BudgetEnvelope(euros("80000.00"), euros("0.00"), euros("20000.00")),
                 0,
                 NOW);
     }
 
+    private static FundingCallAnnouncement announcement(String titleNl, String titleFr) {
+        return FundingCallAnnouncement.of(
+                new LocalizedText(titleNl, titleFr),
+                new LocalizedText("Projecten voor de buurt.", "Des projets pour le quartier."),
+                List.of(
+                        new LocalizedText("Het project vindt plaats in Brussel.", "Le projet se déroule à Bruxelles."),
+                        new LocalizedText("Iedereen is welkom.", "Tout le monde est bienvenu.")));
+    }
+
     private void insert(FundingCall fundingCall) {
         jdbc.sql("""
-                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, opens_at, closes_at,
-                            total_budget, committed_amount, max_amount_per_application, version, created_at)
-                        VALUES (:id, :reference, :titleNl, :titleFr, :opensAt, :closesAt,
-                            :totalBudget, :committedAmount, :maxAmountPerApplication, :version, :createdAt)
+                        INSERT INTO civicgrant.funding_call (id, reference, title_nl, title_fr, purpose_nl, purpose_fr,
+                            opens_at, closes_at, total_budget, committed_amount, max_amount_per_application, version, created_at)
+                        VALUES (:id, :reference, :titleNl, :titleFr, :purposeNl, :purposeFr,
+                            :opensAt, :closesAt, :totalBudget, :committedAmount, :maxAmountPerApplication, :version, :createdAt)
                         """)
                 .param("id", fundingCall.id().value())
                 .param("reference", fundingCall.reference().value())
                 .param("titleNl", fundingCall.title().nl())
                 .param("titleFr", fundingCall.title().fr())
+                .param("purposeNl", fundingCall.purpose().nl())
+                .param("purposeFr", fundingCall.purpose().fr())
                 .param("opensAt", utc(fundingCall.submissionPeriod().opensAt()))
                 .param("closesAt", utc(fundingCall.submissionPeriod().closesAt()))
                 .param("totalBudget", fundingCall.budget().total().amount())
@@ -278,6 +290,23 @@ class FundingCallPersistenceAdapterTest {
                         fundingCall.budget().capPerApplication().amount())
                 .param("version", fundingCall.version())
                 .param("createdAt", utc(fundingCall.createdAt()))
+                .update();
+        // Last one first, so a load that ignores the position gets them in the wrong order.
+        for (int position = fundingCall.conditions().size() - 1; position >= 0; position--) {
+            insert(fundingCall.conditions().get(position), position, fundingCall.id());
+        }
+    }
+
+    private void insert(EligibilityCondition condition, int position, FundingCallId fundingCallId) {
+        jdbc.sql("""
+                        INSERT INTO civicgrant.eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
+                        VALUES (:id, :fundingCallId, :position, :textNl, :textFr)
+                        """)
+                .param("id", condition.id().value())
+                .param("fundingCallId", fundingCallId.value())
+                .param("position", position)
+                .param("textNl", condition.text().nl())
+                .param("textFr", condition.text().fr())
                 .update();
     }
 

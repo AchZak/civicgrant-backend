@@ -1,6 +1,6 @@
 extension microsoftGraphV1
 
-@description('Environment name: tst, acc or prd.')
+@description('Environment name: tst or prd.')
 param environmentName string
 
 @description('Let the Azure CLI request tokens for this API, to call it by hand. Never in production.')
@@ -34,7 +34,7 @@ var roles = [
   {
     value: 'PROGRAMME_MANAGER'
     displayName: 'Programme manager'
-    description: 'Opens funding calls, with their dates and budget.'
+    description: 'Launches funding calls, with their dates and budget.'
   }
 ]
 

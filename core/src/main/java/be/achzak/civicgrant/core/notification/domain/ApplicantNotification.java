@@ -2,6 +2,7 @@ package be.achzak.civicgrant.core.notification.domain;
 
 import static be.achzak.civicgrant.core.notification.domain.NotificationKind.APPLICATION_RECEIVED;
 import static be.achzak.civicgrant.core.notification.domain.NotificationKind.DECISION_AVAILABLE;
+import static be.achzak.civicgrant.core.notification.domain.NotificationKind.INFORMATION_REQUESTED;
 
 import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
@@ -17,6 +18,8 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.AssessmentRecorde
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentAttached;
 import be.achzak.civicgrant.core.grantapplication.domain.event.DocumentRemoved;
 import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationEvent;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationProvided;
+import be.achzak.civicgrant.core.grantapplication.domain.event.InformationRequested;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -60,6 +63,7 @@ public record ApplicantNotification(
     private static Optional<NotificationKind> kindOf(GrantApplicationEvent event) {
         return switch (event) {
             case ApplicationSubmitted _ -> Optional.of(APPLICATION_RECEIVED);
+            case InformationRequested _ -> Optional.of(INFORMATION_REQUESTED);
             // Never the outcome: the applicant reads it signed in, so no decision lands in a shared mailbox.
             case ApplicationApproved _ -> Optional.of(DECISION_AVAILABLE);
             case ApplicationRejected _ -> Optional.of(DECISION_AVAILABLE);
@@ -67,6 +71,7 @@ public record ApplicantNotification(
             case ApplicationEdited _ -> Optional.empty();
             case DocumentAttached _ -> Optional.empty();
             case DocumentRemoved _ -> Optional.empty();
+            case InformationProvided _ -> Optional.empty();
             case AssessmentRecorded _ -> Optional.empty();
         };
     }

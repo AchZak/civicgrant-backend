@@ -22,6 +22,7 @@ import be.achzak.civicgrant.core.grantapplication.domain.event.GrantApplicationE
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -141,6 +142,15 @@ class GrantApplicationTest {
 
         private GrantApplicationSnapshot snapshot(
                 ApplicationStatus status, Instant submittedAt, Assessment assessment, Decision decision) {
+            return snapshot(status, submittedAt, null, assessment, decision);
+        }
+
+        private GrantApplicationSnapshot snapshot(
+                ApplicationStatus status,
+                Instant submittedAt,
+                InformationRequest informationRequest,
+                Assessment assessment,
+                Decision decision) {
             return new GrantApplicationSnapshot(
                     ApplicationId.generate(),
                     REFERENCE,
@@ -151,6 +161,7 @@ class GrantApplicationTest {
                     List.of(),
                     status,
                     submittedAt,
+                    informationRequest,
                     assessment,
                     decision,
                     NOW,
@@ -192,6 +203,75 @@ class GrantApplicationTest {
         }
 
         @Test
+        @DisplayName("restores a submitted application with the information its applicant gave")
+        void restoresSubmittedApplicationWithTheInformationGiven() {
+            // given
+            InformationRequest answered = new InformationRequest(
+                    anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, new InformationReply("In bijlage.", NOW));
+
+            // when
+            GrantApplication restored =
+                    GrantApplication.restore(snapshot(ApplicationStatus.SUBMITTED, NOW, answered, null, null));
+
+            // then
+            assertThat(restored.informationRequest()).contains(answered);
+        }
+
+        @Test
+        @DisplayName("refuses a stored draft with a request for information")
+        void refusesStoredDraftWithARequestForInformation() {
+            // given
+            InformationRequest request =
+                    new InformationRequest(anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, null);
+
+            // when
+            Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.DRAFT, null, request, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a stored application waiting for information without its request")
+        void refusesStoredApplicationWaitingForInformationWithoutItsRequest() {
+            // when
+            Throwable thrown =
+                    catchThrowable(() -> snapshot(ApplicationStatus.INFORMATION_REQUESTED, NOW, null, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a stored submitted application with a request nobody answered")
+        void refusesStoredSubmittedApplicationWithAnUnansweredRequest() {
+            // given
+            InformationRequest request =
+                    new InformationRequest(anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, null);
+
+            // when
+            Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.SUBMITTED, NOW, request, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a stored application waiting for information that was already given")
+        void refusesStoredApplicationWaitingForInformationAlreadyGiven() {
+            // given
+            InformationRequest answered = new InformationRequest(
+                    anAssessor().id(), "Waar zijn de statuten?", NOW, NOW, new InformationReply("In bijlage.", NOW));
+
+            // when
+            Throwable thrown =
+                    catchThrowable(() -> snapshot(ApplicationStatus.INFORMATION_REQUESTED, NOW, answered, null, null));
+
+            // then
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
         @DisplayName("refuses a stored assessed application without an assessment")
         void refusesStoredAssessedApplicationWithoutAssessment() {
             // when
@@ -206,7 +286,7 @@ class GrantApplicationTest {
         void refusesStoredSubmittedApplicationWithAssessment() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
 
             // when
             Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.SUBMITTED, NOW, assessment, null));
@@ -220,7 +300,7 @@ class GrantApplicationTest {
         void refusesStoredAssessedApplicationWithDecision() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
             Decision rejection = new Decision.Rejection(
                     RejectionGround.INCOMPLETE, aDecisionMaker().id(), "Onvolledig.", NOW);
 
@@ -236,7 +316,7 @@ class GrantApplicationTest {
         void refusesStoredApprovedApplicationWithoutDecision() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), true, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), true, new Recommendation.Reject(), "Onvolledig.", NOW);
 
             // when
             Throwable thrown = catchThrowable(() -> snapshot(ApplicationStatus.APPROVED, NOW, assessment, null));
@@ -250,7 +330,7 @@ class GrantApplicationTest {
         void refusesStoredApprovedApplicationWithRejection() {
             // given
             Assessment assessment =
-                    new Assessment(anAssessor().id(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
+                    new Assessment(anAssessor().id(), Set.of(), false, new Recommendation.Reject(), "Onvolledig.", NOW);
             Decision rejection = new Decision.Rejection(
                     RejectionGround.INCOMPLETE, aDecisionMaker().id(), "Onvolledig.", NOW);
 

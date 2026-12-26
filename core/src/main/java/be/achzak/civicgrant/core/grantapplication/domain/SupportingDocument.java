@@ -50,6 +50,10 @@ public record SupportingDocument(
         return new SupportingDocument(DocumentId.generate(), validFileName, content.length, uploadedBy, uploadedAt);
     }
 
+    boolean hasSameNameAs(SupportingDocument other) {
+        return fileName.equalsIgnoreCase(other.fileName);
+    }
+
     private static boolean startsWithPdfSignature(byte[] content) {
         return content.length >= PDF_SIGNATURE.length
                 && Arrays.equals(content, 0, PDF_SIGNATURE.length, PDF_SIGNATURE, 0, PDF_SIGNATURE.length);

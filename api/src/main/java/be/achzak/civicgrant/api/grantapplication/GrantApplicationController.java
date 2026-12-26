@@ -3,10 +3,13 @@ package be.achzak.civicgrant.api.grantapplication;
 import be.achzak.civicgrant.api.generated.api.ApplicationsApi;
 import be.achzak.civicgrant.api.generated.model.ApplicationDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationPageDto;
+import be.achzak.civicgrant.api.generated.model.ApplicationSortDto;
 import be.achzak.civicgrant.api.generated.model.ApplicationStatusDto;
 import be.achzak.civicgrant.api.generated.model.CreateApplicationRequestDto;
 import be.achzak.civicgrant.api.generated.model.ProjectProposalDto;
+import be.achzak.civicgrant.api.paging.PageLinks;
 import be.achzak.civicgrant.api.security.CurrentActor;
+import be.achzak.civicgrant.core.common.application.paging.Page;
 import be.achzak.civicgrant.core.common.domain.error.NotFoundException;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallErrorCode;
@@ -16,20 +19,22 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.GetApplica
 import be.achzak.civicgrant.core.grantapplication.application.port.in.GetApplicationUseCase;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsUseCase;
+import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationErrorCode;
 import io.github.belgif.rest.problem.BadRequestProblem;
 import io.github.belgif.rest.problem.api.InEnum;
 import io.github.belgif.rest.problem.api.InputValidationIssues;
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.IntFunction;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
 @RequiredArgsConstructor
@@ -62,11 +67,16 @@ class GrantApplicationController implements ApplicationsApi {
 
     @Override
     public ResponseEntity<ApplicationPageDto> listApplications(
-            ApplicationStatusDto status, UUID fundingCallId, Integer page, Integer pageSize) {
+            @Nullable List<ApplicationStatusDto> status,
+            @Nullable UUID fundingCallId,
+            ApplicationSortDto sort,
+            Integer page,
+            Integer pageSize) {
         SearchApplicationsQuery query =
-                GrantApplicationApiMapper.toQuery(status, fundingCallId, page, pageSize, currentActor.get());
-        return ResponseEntity.ok(GrantApplicationApiMapper.toDto(
-                searchApplications.search(query), linkToPage(status, fundingCallId, pageSize)));
+                GrantApplicationApiMapper.toQuery(status, fundingCallId, sort, page, pageSize, currentActor.get());
+        Page<ApplicationSummary> found = searchApplications.search(query);
+        return ResponseEntity.ok(
+                GrantApplicationApiMapper.toDto(found, PageLinks.of(found, currentList(status, fundingCallId, sort))));
     }
 
     private ApplicationId create(CreateApplicationRequestDto request, Actor actor) {
@@ -92,7 +102,7 @@ class GrantApplicationController implements ApplicationsApi {
     }
 
     private ApplicationDto read(ApplicationId id, Actor actor) {
-        return GrantApplicationApiMapper.toDto(getApplication.get(new GetApplicationQuery(id, actor)));
+        return GrantApplicationApiMapper.toDto(getApplication.get(new GetApplicationQuery(id, actor)), actor);
     }
 
     private static URI locationOf(ApplicationId id) {
@@ -102,14 +112,11 @@ class GrantApplicationController implements ApplicationsApi {
                 .toUri();
     }
 
-    private static IntFunction<URI> linkToPage(
-            @Nullable ApplicationStatusDto status, @Nullable UUID fundingCallId, int pageSize) {
-        return page -> ServletUriComponentsBuilder.fromCurrentRequestUri()
+    private static UriComponentsBuilder currentList(
+            @Nullable List<ApplicationStatusDto> status, @Nullable UUID fundingCallId, ApplicationSortDto sort) {
+        return ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .queryParamIfPresent("status", Optional.ofNullable(status))
                 .queryParamIfPresent("fundingCallId", Optional.ofNullable(fundingCallId))
-                .queryParam("page", page)
-                .queryParam("pageSize", pageSize)
-                .build()
-                .toUri();
+                .queryParam("sort", sort);
     }
 }

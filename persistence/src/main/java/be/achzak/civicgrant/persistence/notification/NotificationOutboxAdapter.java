@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -75,6 +76,17 @@ class NotificationOutboxAdapter implements NotificationOutbox {
         if (marked == 0) {
             throw new IllegalStateException("No unpublished notification " + id.value());
         }
+    }
+
+    @Override
+    public Optional<Instant> unpublishedSince() {
+        return jdbc.sql("""
+                        SELECT occurred_at
+                        FROM outbox_message
+                        WHERE published_at IS NULL
+                        ORDER BY occurred_at
+                        LIMIT 1
+                        """).query(OffsetDateTime.class).optional().map(OffsetDateTime::toInstant);
     }
 
     @Override

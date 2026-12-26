@@ -9,6 +9,7 @@ import static be.achzak.civicgrant.core.common.domain.identity.Role.APPLICANT;
 import static be.achzak.civicgrant.core.common.domain.identity.Role.ASSESSOR;
 import static be.achzak.civicgrant.core.common.domain.identity.Role.DECISION_MAKER;
 import static be.achzak.civicgrant.core.common.domain.identity.Role.PROGRAMME_MANAGER;
+import static be.achzak.civicgrant.core.grantapplication.application.search.ApplicationOrder.LAST_CHANGED_FIRST;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aDraftApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationBuilder.aSubmittedApplication;
 import static be.achzak.civicgrant.core.grantapplication.domain.PdfFiles.aPdf;
@@ -21,18 +22,22 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import be.achzak.civicgrant.core.audit.application.port.in.ListApplicationHistoryQuery;
 import be.achzak.civicgrant.core.audit.application.port.out.InMemoryAuditTrail;
 import be.achzak.civicgrant.core.audit.application.service.ListApplicationHistoryService;
+import be.achzak.civicgrant.core.common.application.paging.Page;
+import be.achzak.civicgrant.core.common.application.paging.PageRequest;
 import be.achzak.civicgrant.core.common.application.port.out.RecordingDomainEventPublisher;
 import be.achzak.civicgrant.core.common.domain.LocalizedText;
 import be.achzak.civicgrant.core.common.domain.error.ForbiddenException;
 import be.achzak.civicgrant.core.common.domain.identity.Actor;
 import be.achzak.civicgrant.core.common.domain.identity.Role;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.CorrectFundingCallCommand;
 import be.achzak.civicgrant.core.fundingcall.application.port.in.GetFundingCallQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.ListFundingCallsQuery;
-import be.achzak.civicgrant.core.fundingcall.application.port.in.OpenFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.LaunchFundingCallCommand;
+import be.achzak.civicgrant.core.fundingcall.application.port.in.SearchFundingCallsQuery;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.InMemoryFundingCallRepository;
+import be.achzak.civicgrant.core.fundingcall.application.service.CorrectFundingCallService;
 import be.achzak.civicgrant.core.fundingcall.application.service.GetFundingCallService;
-import be.achzak.civicgrant.core.fundingcall.application.service.ListFundingCallsService;
-import be.achzak.civicgrant.core.fundingcall.application.service.OpenFundingCallService;
+import be.achzak.civicgrant.core.fundingcall.application.service.LaunchFundingCallService;
+import be.achzak.civicgrant.core.fundingcall.application.service.SearchFundingCallsService;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallStatus;
@@ -48,12 +53,14 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.GetDocumen
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RecordAssessmentCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RejectApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.RemoveDocumentCommand;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.ReplyToInformationRequestCommand;
+import be.achzak.civicgrant.core.grantapplication.application.port.in.RequestInformationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SearchApplicationsQuery;
 import be.achzak.civicgrant.core.grantapplication.application.port.in.SubmitApplicationCommand;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryApplicationReferenceSequence;
+import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryApplicationSearch;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryDocumentStorage;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.InMemoryGrantApplicationRepository;
-import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationPage;
 import be.achzak.civicgrant.core.grantapplication.application.search.ApplicationSummary;
 import be.achzak.civicgrant.core.grantapplication.application.service.ApproveApplicationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.AttachDocumentService;
@@ -66,6 +73,8 @@ import be.achzak.civicgrant.core.grantapplication.application.service.GetDocumen
 import be.achzak.civicgrant.core.grantapplication.application.service.RecordAssessmentService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RejectApplicationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.RemoveDocumentService;
+import be.achzak.civicgrant.core.grantapplication.application.service.ReplyToInformationRequestService;
+import be.achzak.civicgrant.core.grantapplication.application.service.RequestInformationService;
 import be.achzak.civicgrant.core.grantapplication.application.service.SearchApplicationsService;
 import be.achzak.civicgrant.core.grantapplication.application.service.SubmitApplicationService;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
@@ -116,12 +125,27 @@ class UseCaseAccessTest {
 
     private static final List<UseCase> USE_CASES = List.of(
             useCase(
-                    "open a funding call",
+                    "launch a funding call",
                     EnumSet.of(PROGRAMME_MANAGER),
-                    actor -> new OpenFundingCallService(fundingCalls(), events(), CLOCK)
-                            .open(new OpenFundingCallCommand(
+                    actor -> new LaunchFundingCallService(fundingCalls(), events(), CLOCK)
+                            .launch(new LaunchFundingCallCommand(
                                     new FundingCallReference("GRN-2027"),
                                     new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                                    new LocalizedText("Groene daken.", "Des toitures vertes."),
+                                    List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),
+                                    new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120))),
+                                    euros("80000.00"),
+                                    euros("20000.00"),
+                                    actor))),
+            useCase(
+                    "correct a funding call",
+                    EnumSet.of(PROGRAMME_MANAGER),
+                    actor -> new CorrectFundingCallService(fundingCalls(), events(), CLOCK)
+                            .correct(new CorrectFundingCallCommand(
+                                    FundingCallId.generate(),
+                                    new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                                    new LocalizedText("Groene daken.", "Des toitures vertes."),
+                                    List.of(new LocalizedText("In Brussel.", "À Bruxelles.")),
                                     new SubmissionPeriod(NOW.plus(Duration.ofDays(14)), NOW.plus(Duration.ofDays(120))),
                                     euros("80000.00"),
                                     euros("20000.00"),
@@ -132,10 +156,12 @@ class UseCaseAccessTest {
                     actor -> new GetFundingCallService(fundingCalls())
                             .get(new GetFundingCallQuery(FundingCallId.generate(), actor))),
             useCase(
-                    "list funding calls",
+                    "search funding calls",
                     EnumSet.allOf(Role.class),
-                    actor -> new ListFundingCallsService(fundingCalls(), CLOCK)
-                            .list(new ListFundingCallsQuery(FundingCallStatus.OPEN, actor))),
+                    actor -> new SearchFundingCallsService(
+                                    (criteria, pageRequest) -> new Page<>(List.of(), 1, 20, 0), CLOCK)
+                            .search(new SearchFundingCallsQuery(
+                                    Set.of(FundingCallStatus.OPEN), new PageRequest(1, 20), actor))),
             useCase(
                     "register an organisation",
                     EnumSet.of(APPLICANT),
@@ -194,8 +220,9 @@ class UseCaseAccessTest {
             useCase(
                     "search applications",
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
-                    actor -> new SearchApplicationsService(applications())
-                            .search(new SearchApplicationsQuery(Set.of(), Set.of(), 1, 20, actor))),
+                    actor -> new SearchApplicationsService(new InMemoryApplicationSearch())
+                            .search(new SearchApplicationsQuery(
+                                    Set.of(), Set.of(), LAST_CHANGED_FIRST, new PageRequest(1, 20), actor))),
             useCase(
                     "get a document",
                     EnumSet.of(APPLICANT, ASSESSOR, DECISION_MAKER),
@@ -207,11 +234,30 @@ class UseCaseAccessTest {
                     actor -> new DownloadDocumentService(applications(), new InMemoryDocumentStorage())
                             .download(new DownloadDocumentQuery(APPLICATION, DOCUMENT, actor))),
             useCase(
+                    "request information",
+                    EnumSet.of(ASSESSOR),
+                    actor -> new RequestInformationService(applications(), events(), CLOCK)
+                            .request(new RequestInformationCommand(
+                                    APPLICATION,
+                                    "Waar zijn de statuten van de vzw?",
+                                    NOW.plus(Duration.ofDays(14)),
+                                    actor))),
+            useCase(
+                    "reply to a request for information",
+                    EnumSet.of(APPLICANT),
+                    actor -> new ReplyToInformationRequestService(applications(), events(), CLOCK)
+                            .reply(new ReplyToInformationRequestCommand(
+                                    APPLICATION, "De statuten zitten erbij.", actor))),
+            useCase(
                     "record an assessment",
                     EnumSet.of(ASSESSOR),
-                    actor -> new RecordAssessmentService(applications(), events(), CLOCK)
+                    actor -> new RecordAssessmentService(applications(), fundingCalls(), events(), CLOCK)
                             .record(new RecordAssessmentCommand(
-                                    APPLICATION, true, new Recommendation.Reject(), "Onvoldoende onderbouwd.", actor))),
+                                    APPLICATION,
+                                    Set.of(),
+                                    new Recommendation.Reject(),
+                                    "Onvoldoende onderbouwd.",
+                                    actor))),
             useCase(
                     "get an assessment",
                     EnumSet.of(ASSESSOR, DECISION_MAKER),
@@ -323,11 +369,11 @@ class UseCaseAccessTest {
                     .withApplicant(anotherApplicant().id())
                     .build();
             SearchApplicationsService service =
-                    new SearchApplicationsService(new InMemoryGrantApplicationRepository(mine, someoneElses));
+                    new SearchApplicationsService(new InMemoryApplicationSearch(mine, someoneElses));
 
             // when
-            ApplicationPage page =
-                    service.search(new SearchApplicationsQuery(Set.of(), Set.of(), 1, 20, anApplicant()));
+            Page<ApplicationSummary> page = service.search(new SearchApplicationsQuery(
+                    Set.of(), Set.of(), LAST_CHANGED_FIRST, new PageRequest(1, 20), anApplicant()));
 
             // then
             assertThat(page.items()).extracting(ApplicationSummary::id).containsExactly(mine.id());

@@ -4,7 +4,7 @@ targetScope = 'resourceGroup'
 @description('One API and one SPA registration per environment.')
 param environments {
   @description('Environment name.')
-  name: 'tst' | 'acc' | 'prd'
+  name: 'tst' | 'prd'
 
   @description('Let the Azure CLI request tokens for this environment\'s API, to call it by hand. Never in production.')
   allowAzureCli: bool

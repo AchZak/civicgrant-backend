@@ -10,12 +10,16 @@ import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.organisation.domain.OrganisationId;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 public final class GrantApplicationBuilder {
 
     public static final Instant CREATED_AT = Instant.parse("2026-03-10T09:00:00Z");
     public static final Instant SUBMITTED_AT = Instant.parse("2026-04-01T10:00:00Z");
+    public static final Instant INFORMATION_REQUESTED_AT = Instant.parse("2026-04-03T09:00:00Z");
+    public static final Instant REPLY_BY = Instant.parse("2026-04-14T22:00:00Z");
     public static final Instant ASSESSED_AT = Instant.parse("2026-05-04T14:00:00Z");
     public static final Instant DECIDED_AT = Instant.parse("2026-05-18T09:30:00Z");
 
@@ -25,14 +29,21 @@ public final class GrantApplicationBuilder {
     private UserId applicant = anApplicant().id();
     private ProjectProposal proposal = aProjectProposal().build();
     private List<SupportingDocument> documents = List.of(aSupportingDocument());
+    private InformationRequest informationRequest;
     private Assessment assessment;
     private Decision decision;
 
     private GrantApplicationBuilder(ApplicationStatus status) {
         this.status = status;
-        if (status != ApplicationStatus.DRAFT && status != ApplicationStatus.SUBMITTED) {
+        if (status == ApplicationStatus.INFORMATION_REQUESTED) {
+            this.informationRequest = new InformationRequest(
+                    anAssessor().id(), "Waar zijn de statuten van de vzw?", REPLY_BY, INFORMATION_REQUESTED_AT, null);
+        }
+        if (EnumSet.of(ApplicationStatus.ASSESSED, ApplicationStatus.APPROVED, ApplicationStatus.REJECTED)
+                .contains(status)) {
             this.assessment = new Assessment(
                     anAssessor().id(),
+                    Set.of(),
                     true,
                     new Recommendation.Approve(proposal.requestedAmount()),
                     "Sterk buurtproject met een realistische begroting.",
@@ -62,6 +73,10 @@ public final class GrantApplicationBuilder {
         return new GrantApplicationBuilder(ApplicationStatus.SUBMITTED);
     }
 
+    public static GrantApplicationBuilder anApplicationAwaitingInformation() {
+        return new GrantApplicationBuilder(ApplicationStatus.INFORMATION_REQUESTED);
+    }
+
     public static GrantApplicationBuilder anAssessedApplication() {
         return new GrantApplicationBuilder(ApplicationStatus.ASSESSED);
     }
@@ -75,8 +90,12 @@ public final class GrantApplicationBuilder {
     }
 
     public static SupportingDocument aSupportingDocument() {
+        return aSupportingDocumentUploadedAt(CREATED_AT);
+    }
+
+    public static SupportingDocument aSupportingDocumentUploadedAt(Instant uploadedAt) {
         return new SupportingDocument(
-                DocumentId.generate(), "begroting.pdf", 245_760, anApplicant().id(), CREATED_AT);
+                DocumentId.generate(), "begroting.pdf", 245_760, anApplicant().id(), uploadedAt);
     }
 
     public GrantApplicationBuilder withId(ApplicationId id) {
@@ -131,6 +150,7 @@ public final class GrantApplicationBuilder {
                 documents,
                 status,
                 draft ? null : SUBMITTED_AT,
+                informationRequest,
                 assessment,
                 decision,
                 CREATED_AT,
@@ -142,6 +162,7 @@ public final class GrantApplicationBuilder {
         return switch (status) {
             case DRAFT -> CREATED_AT;
             case SUBMITTED -> SUBMITTED_AT;
+            case INFORMATION_REQUESTED -> INFORMATION_REQUESTED_AT;
             case ASSESSED -> ASSESSED_AT;
             case APPROVED, REJECTED -> DECIDED_AT;
         };

@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: CivicGrant API
-  version: 0.5.0
+  version: 0.12.0
   description: |
     Grant applications for a fictional Belgian public administration, following the
     Belgif REST guidelines. This file is the source of truth: the Spring interfaces
-    and the Angular client are both generated from it.
+    and the frontend's TypeScript types are both generated from it.
 
     Every operation needs a Microsoft Entra ID access token carrying one of the app
     roles APPLICANT, ASSESSOR, DECISION_MAKER or PROGRAMME_MANAGER. Each operation
@@ -15,9 +15,8 @@ info:
     Errors are Problem Details (RFC 9457) as defined by Belgif. Standard problems are
     `urn:problem-type:belgif:<name>`; business problems are
     `urn:problem-type:civicgrant:<name>`, and each operation lists the names it can
-    return. The `type` is the stable identifier: clients translate it into Dutch or
-    French and never parse `title` or `detail`, which are English and meant for
-    developers.
+    return. The `type` is the stable identifier: clients translate it for their users and
+    never parse `title` or `detail`, which are English and meant for developers.
 
     A 404 is identical whether the item doesn't exist or the caller may not see it.
     Any write may answer 409 `concurrentUpdate` when someone else changed the same
@@ -39,7 +38,9 @@ tags:
   - name: Submissions
     description: The submission of a draft application
   - name: SupportingDocuments
-    description: PDF documents attached to a draft application
+    description: PDF documents attached to an application
+  - name: InformationRequests
+    description: The question an assessor asks when something is missing from a submitted application
   - name: Assessments
     description: The assessment of a submitted application by an assessor
   - name: Decisions
@@ -54,20 +55,22 @@ paths:
     get:
       tags: [FundingCalls]
       operationId: listFundingCalls
-      summary: List the funding calls in one status
+      summary: List the funding calls
       description: |
-        Roles: any. The calls in the given status at the moment of the request, the
-        open calls when `status` is left out. Open calls come closing soonest first,
-        upcoming calls opening soonest first, closed calls most recently closed first.
+        Roles: any. Every call, or only those in the given statuses at the moment of the
+        request. Open calls come first, closing soonest first, then upcoming calls,
+        opening soonest first, then closed calls, most recently closed first.
       parameters:
         - $ref: '#/components/parameters/FundingCallStatusFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
-          description: The funding calls in that status
+          description: The requested page of funding calls
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FundingCallCollection'
+                $ref: '#/components/schemas/FundingCallPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -78,14 +81,16 @@ paths:
           $ref: '#/components/responses/DefaultProblem'
     post:
       tags: [FundingCalls]
-      operationId: openFundingCall
-      summary: Open a funding call
+      operationId: launchFundingCall
+      summary: Launch a funding call
       description: |
         Role: PROGRAMME_MANAGER. The call starts with nothing committed; applicants can
         submit from `opensAt` on, which may already have passed.
 
         Problems: 400 `fundingCallReferenceInvalid`, `translationMissing`,
-        `fundingCallTitleTooLong`, `submissionPeriodClosesBeforeOpening`,
+        `fundingCallTitleTooLong`, `fundingCallPurposeTooLong`,
+        `eligibilityConditionRequired`, `tooManyEligibilityConditions`,
+        `eligibilityConditionTooLong`, `submissionPeriodClosesBeforeOpening`,
         `fundingCallAlreadyClosed`, `totalBudgetNotPositive`,
         `capPerApplicationNotPositive`, `capPerApplicationExceedsBudget`;
         409 `fundingCallReferenceTaken`.
@@ -94,10 +99,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OpenFundingCallRequest'
+              $ref: '#/components/schemas/LaunchFundingCallRequest'
       responses:
         '201':
-          description: The opened funding call
+          description: The launched funding call
           headers:
             Location:
               $ref: '#/components/headers/Location'
@@ -137,6 +142,41 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+    put:
+      tags: [FundingCalls]
+      operationId: correctFundingCall
+      summary: Correct a funding call that hasn't opened yet
+      description: |
+        Role: PROGRAMME_MANAGER. Everything but the reference can change until
+        `opensAt`; from then on people apply on these terms.
+
+        Problems: 400 as for launching a funding call, without the reference's;
+        409 `fundingCallAlreadyOpen`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectFundingCallRequest'
+      responses:
+        '200':
+          description: The corrected funding call
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundingCall'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/DefaultProblem'
 
@@ -237,10 +277,11 @@ paths:
       description: |
         Roles: APPLICANT, ASSESSOR, DECISION_MAKER. Applicants see their own
         applications; assessors and decision makers see every application except
-        drafts. Most recently changed first.
+        drafts.
       parameters:
         - $ref: '#/components/parameters/StatusFilter'
         - $ref: '#/components/parameters/FundingCallFilter'
+        - $ref: '#/components/parameters/ApplicationSort'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -267,9 +308,9 @@ paths:
 
         Problems: 400 `urn:problem-type:belgif:badRequest` with a
         `referencedResourceNotFound` issue when the funding call or the organisation
-        doesn't exist, `fundingCallClosed`, `legalFormNotEligible`,
-        `requestedAmountExceedsCap`, and the proposal problems listed on
-        `ProjectProposal`.
+        doesn't exist, `fundingCallClosed`, `fundingCallBudgetExhausted`,
+        `legalFormNotEligible`, `requestedAmountExceedsCap`, and the proposal
+        problems listed on `ProjectProposal`.
       requestBody:
         required: true
         content:
@@ -329,9 +370,9 @@ paths:
       description: |
         Role: APPLICANT, the application's own applicant.
 
-        Problems: 400 `fundingCallClosed`, `requestedAmountExceedsCap`, and the
-        proposal problems listed on `ProjectProposal`; 403 `notTheApplicant`;
-        409 `applicationNotDraft`.
+        Problems: 400 `fundingCallClosed`, `fundingCallBudgetExhausted`,
+        `requestedAmountExceedsCap`, and the proposal problems listed on
+        `ProjectProposal`; 403 `notTheApplicant`; 409 `applicationNotDraft`.
       requestBody:
         required: true
         content:
@@ -366,11 +407,13 @@ paths:
       operationId: submitApplication
       summary: Submit a draft
       description: |
-        Role: APPLICANT, the application's own applicant. A submitted application
-        can no longer be changed.
+        Role: APPLICANT, the application's own applicant. The project proposal and the
+        documents of a submitted application can no longer be changed; an applicant asked
+        for missing information can still add documents.
 
         Problems: 400 `submissionBeforeOpeningDate`, `submissionAfterClosingDate`,
-        `supportingDocumentRequired`, `requestedAmountExceedsCap`;
+        `fundingCallBudgetExhausted`, `supportingDocumentRequired`,
+        `requestedAmountExceedsCap`;
         403 `notTheApplicant`; 409 `applicationNotDraft`.
       responses:
         '201':
@@ -421,15 +464,20 @@ paths:
     post:
       tags: [SupportingDocuments]
       operationId: attachDocument
-      summary: Attach a PDF document to a draft
+      summary: Attach a PDF document
       description: |
-        Role: APPLICANT, the application's own applicant. One PDF file of at most
-        10 MiB per request.
+        Role: APPLICANT, the application's own applicant, to a draft or while an assessor
+        waits for missing information, even once the call has closed. One PDF file of at
+        most 10 MiB per request; at most ten documents with the application, and ten
+        more with the reply. Each has a file name of its own, whatever its capitals; a
+        document added with the reply may have the name of one already submitted.
 
         Problems: 400 `documentNotPdf`, `documentEmpty`, `documentTooLarge`,
-        `documentNameInvalid`, `fundingCallClosed`; 403 `notTheApplicant`;
-        409 `applicationNotDraft`; 413 `urn:problem-type:belgif:payloadTooLarge`
-        when the request exceeds the upload limit.
+        `documentNameInvalid`, `tooManyDocuments`, `fundingCallClosed`,
+        `fundingCallBudgetExhausted`; 403 `notTheApplicant`;
+        409 `applicationNotDraft`, `documentAlreadyAttached`;
+        413 `urn:problem-type:belgif:payloadTooLarge` when the request exceeds the
+        upload limit.
       requestBody:
         required: true
         content:
@@ -491,11 +539,13 @@ paths:
     delete:
       tags: [SupportingDocuments]
       operationId: removeDocument
-      summary: Remove a document from a draft
+      summary: Remove a document
       description: |
-        Role: APPLICANT, the application's own applicant.
+        Role: APPLICANT, the application's own applicant, from a draft. While an assessor
+        waits for missing information, only a document added since the submission.
 
-        Problems: 403 `notTheApplicant`; 409 `applicationNotDraft`.
+        Problems: 403 `notTheApplicant`; 409 `applicationNotDraft`,
+        `documentAlreadySubmitted`.
       responses:
         '204':
           description: The document was removed
@@ -542,6 +592,137 @@ paths:
         default:
           $ref: '#/components/responses/DefaultProblem'
 
+  /applications/{applicationId}/informationRequest:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [InformationRequests]
+      operationId: requestInformation
+      summary: Ask the applicant for missing information
+      description: |
+        Role: ASSESSOR, who may not be the application's applicant. The application
+        waits for the applicant's reply until `replyBy`; from then on it can be
+        assessed without one. An application gets one request at most.
+
+        Problems: 400 `questionRequired`, `questionTooLong`, `replyDateTooSoon`,
+        `replyDateTooLate`; 403 `conflictOfInterest`; 409 `applicationNotSubmitted`,
+        `informationAlreadyRequested`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestInformationRequest'
+      responses:
+        '201':
+          description: The request for information
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+    get:
+      tags: [InformationRequests]
+      operationId: getInformationRequest
+      summary: Get the request for information about an application
+      description: |
+        Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
+        404 when nothing was asked.
+      responses:
+        '200':
+          description: The request for information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+
+  /applications/{applicationId}/informationRequest/reply:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [InformationRequests]
+      operationId: replyToInformationRequest
+      summary: Reply to the request for information
+      description: |
+        Role: APPLICANT, the application's own applicant. The application goes back to the
+        assessors. Documents that belong to the reply are attached first. A reply after
+        `replyBy` still counts, as long as the application hasn't been assessed.
+
+        Problems: 400 `answerRequired`, `answerTooLong`; 403 `notTheApplicant`;
+        409 `informationNotAwaited`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InformationReplyRequest'
+      responses:
+        '201':
+          description: The reply
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationReply'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+    get:
+      tags: [InformationRequests]
+      operationId: getInformationReply
+      summary: Get the applicant's reply
+      description: |
+        Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
+        404 while there's no reply.
+      responses:
+        '200':
+          description: The reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformationReply'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/DefaultProblem'
+
   /applications/{applicationId}/assessment:
     parameters:
       - $ref: '#/components/parameters/ApplicationId'
@@ -550,13 +731,16 @@ paths:
       operationId: recordAssessment
       summary: Assess a submitted application
       description: |
-        Role: ASSESSOR, who may not be the application's applicant.
+        Role: ASSESSOR, who may not be the application's applicant. While the applicant
+        can still reply to a request for information, the assessment has to wait.
 
-        Problems: 400 `assessmentCommentRequired`, `assessmentCommentTooLong`,
+        Problems: 400 `conditionChecksIncomplete` when the checks don't cover every
+        condition of the call once, `assessmentCommentRequired`, `assessmentCommentTooLong`,
         `approvalRecommendationRequiresEligibility`, `proposedAmountNotPositive`,
         `proposedAmountExceedsRequested`, and `urn:problem-type:belgif:badRequest`
         when `proposedAmount` is missing for APPROVE or present for REJECT;
-        403 `conflictOfInterest`; 409 `applicationNotSubmitted`.
+        403 `conflictOfInterest`; 409 `applicationNotSubmitted`,
+        `informationStillAwaited`.
       requestBody:
         required: true
         content:
@@ -688,8 +872,8 @@ paths:
       summary: List the steps of an application
       description: |
         Roles: APPLICANT, ASSESSOR, DECISION_MAKER, for an application the caller may see.
-        Its milestones (created, submitted, assessed, approved or rejected) and the e-mails
-        sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
+        Its milestones (created, submitted, information requested and provided, assessed,
+        approved or rejected) and the e-mails sent to the applicant, oldest first. An e-mail's moment is when CivicGrant handed
         it over for delivery, not when it reached the inbox, so it shows a few seconds
         after its step. Edits and documents aren't listed, and no step says who took it.
       responses:
@@ -784,16 +968,20 @@ components:
       name: status
       in: query
       required: false
-      description: Only applications in this status
+      description: Only applications in one of these statuses
       schema:
-        $ref: '#/components/schemas/ApplicationStatus'
+        type: array
+        items:
+          $ref: '#/components/schemas/ApplicationStatus'
     FundingCallStatusFilter:
       name: status
       in: query
       required: false
-      description: Only funding calls in this status; the open calls when left out
+      description: Only funding calls in one of these statuses
       schema:
-        $ref: '#/components/schemas/FundingCallStatus'
+        type: array
+        items:
+          $ref: '#/components/schemas/FundingCallStatus'
     FundingCallFilter:
       name: fundingCallId
       in: query
@@ -802,6 +990,16 @@ components:
       schema:
         type: string
         format: uuid
+    ApplicationSort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        `-updatedAt` lists the last changed first. `submittedAt` lists the first
+        submitted first: the order in which applications are handled. Drafts, which
+        have no submission date, then come last.
+      schema:
+        $ref: '#/components/schemas/ApplicationSort'
     Page:
       name: page
       in: query
@@ -905,6 +1103,126 @@ components:
       description: |
         A time-boxed call for projects with a fixed budget. The committed budget is the
         sum of the amounts granted so far; the remaining budget is the total minus it.
+        Once nothing remains the call takes no more applications, even while it's OPEN.
+      type: object
+      required: [id, reference, title, purpose, conditions, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          example: CALL-2026-01
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        conditions:
+          description: What an application must meet to be eligible, in the order the call gives them
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibilityCondition'
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        maxAmountPerApplication:
+          $ref: '#/components/schemas/Amount'
+        totalBudget:
+          $ref: '#/components/schemas/Amount'
+        committedBudget:
+          $ref: '#/components/schemas/Amount'
+        remainingBudget:
+          $ref: '#/components/schemas/Amount'
+
+    EligibilityCondition:
+      description: One condition an application must meet to be eligible for the funding call
+      type: object
+      required: [id, text]
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          $ref: '#/components/schemas/LocalizedText'
+
+    FundingCallStatus:
+      description: |
+        Where a funding call's submission period stands at a given moment: UPCOMING
+        before `opensAt`, OPEN from `opensAt` until just before `closesAt`, CLOSED
+        from `closesAt` on
+      type: string
+      enum: [UPCOMING, OPEN, CLOSED]
+
+    LaunchFundingCallRequest:
+      description: |
+        The funding call to launch. Texts are measured after removing leading and
+        trailing spaces. In each language a title holds at most 200 characters, the
+        purpose 2000 and a condition 500.
+      type: object
+      required: [reference, title, purpose, conditions, opensAt, closesAt, totalBudget, maxAmountPerApplication]
+      properties:
+        reference:
+          description: |
+            Unique. Capitals and digits in groups joined by single hyphens, at most
+            30 characters.
+          type: string
+          maxLength: 30
+          pattern: '^[A-Z0-9-]+$'
+          example: GRN-2027
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        conditions:
+          description: One to ten conditions an application must meet to be eligible
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+        opensAt:
+          description: From when applications can be submitted
+          type: string
+          format: date-time
+        closesAt:
+          description: Until when, excluded; after `opensAt` and still to come
+          type: string
+          format: date-time
+        totalBudget:
+          $ref: '#/components/schemas/Amount'
+        maxAmountPerApplication:
+          $ref: '#/components/schemas/Amount'
+
+    CorrectFundingCallRequest:
+      description: The funding call's new content, with the limits of `LaunchFundingCallRequest`
+      type: object
+      required: [title, purpose, conditions, opensAt, closesAt, totalBudget, maxAmountPerApplication]
+      properties:
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        conditions:
+          description: One to ten conditions, replacing the current ones in the same order
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        totalBudget:
+          $ref: '#/components/schemas/Amount'
+        maxAmountPerApplication:
+          $ref: '#/components/schemas/Amount'
+
+    FundingCallSummary:
+      description: |
+        The main facts of a funding call, for lists. Its purpose and conditions come with
+        the call itself.
       type: object
       required: [id, reference, title, opensAt, closesAt, maxAmountPerApplication, totalBudget, committedBudget, remainingBudget]
       properties:
@@ -931,53 +1249,42 @@ components:
         remainingBudget:
           $ref: '#/components/schemas/Amount'
 
-    FundingCallStatus:
-      description: |
-        Where a funding call's submission period stands at a given moment: UPCOMING
-        before `opensAt`, OPEN from `opensAt` until just before `closesAt`, CLOSED
-        from `closesAt` on
-      type: string
-      enum: [UPCOMING, OPEN, CLOSED]
-
-    OpenFundingCallRequest:
-      description: |
-        The funding call to open. Titles are measured after removing leading and
-        trailing spaces, and hold at most 200 characters in each language.
+    FundingCallPage:
+      description: One page of funding calls
       type: object
-      required: [reference, title, opensAt, closesAt, totalBudget, maxAmountPerApplication]
-      properties:
-        reference:
-          description: |
-            Unique. Capitals and digits in groups joined by single hyphens, at most
-            30 characters.
-          type: string
-          maxLength: 30
-          pattern: '^[A-Z0-9-]+$'
-          example: GRN-2027
-        title:
-          $ref: '#/components/schemas/LocalizedText'
-        opensAt:
-          description: From when applications can be submitted
-          type: string
-          format: date-time
-        closesAt:
-          description: Until when, excluded; after `opensAt` and still to come
-          type: string
-          format: date-time
-        totalBudget:
-          $ref: '#/components/schemas/Amount'
-        maxAmountPerApplication:
-          $ref: '#/components/schemas/Amount'
-
-    FundingCallCollection:
-      description: A list of funding calls
-      type: object
-      required: [items]
+      required: [items, page, pageSize, total, self]
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/FundingCall'
+            $ref: '#/components/schemas/FundingCallSummary'
+        page:
+          description: The index of this page, starting at 1
+          type: integer
+          format: int32
+          example: 1
+        pageSize:
+          description: The maximum number of items per page
+          type: integer
+          format: int32
+          example: 20
+        total:
+          description: The number of matching funding calls, across all pages
+          type: integer
+          format: int64
+          example: 42
+        self:
+          description: This page
+          type: string
+          format: uri
+        next:
+          description: The next page, absent on the last page
+          type: string
+          format: uri
+        prev:
+          description: The previous page, absent on the first page
+          type: string
+          format: uri
 
     LegalForm:
       description: The legal form of an organisation
@@ -1076,9 +1383,11 @@ components:
           $ref: '#/components/schemas/ProjectProposal'
 
     ApplicationStatus:
-      description: Where an application is in its lifecycle
+      description: |
+        Where an application is in its lifecycle. INFORMATION_REQUESTED means an assessor
+        asked for something that's missing and the applicant hasn't replied.
       type: string
-      enum: [DRAFT, SUBMITTED, ASSESSED, APPROVED, REJECTED]
+      enum: [DRAFT, SUBMITTED, INFORMATION_REQUESTED, ASSESSED, APPROVED, REJECTED]
 
     SupportingDocument:
       description: A PDF document attached to an application
@@ -1112,7 +1421,7 @@ components:
     Application:
       description: A grant application
       type: object
-      required: [id, reference, fundingCallId, organisationId, status, proposal, documents, createdAt, updatedAt]
+      required: [id, reference, fundingCallId, organisationId, ownApplication, status, proposal, documents, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1127,6 +1436,11 @@ components:
         organisationId:
           type: string
           format: uuid
+        ownApplication:
+          description: |
+            Whether the caller is its applicant: the only one who may change it, and never
+            the one who assesses it or decides on it
+          type: boolean
         status:
           $ref: '#/components/schemas/ApplicationStatus'
         proposal:
@@ -1139,6 +1453,8 @@ components:
           description: Absent while the application is a draft
           type: string
           format: date-time
+        informationRequest:
+          $ref: '#/components/schemas/InformationRequest'
         createdAt:
           type: string
           format: date-time
@@ -1146,10 +1462,15 @@ components:
           type: string
           format: date-time
 
+    ApplicationSort:
+      type: string
+      enum: [-updatedAt, submittedAt]
+      default: -updatedAt
+
     ApplicationSummary:
       description: The main facts of an application, for lists
       type: object
-      required: [id, reference, fundingCallId, organisationId, status, projectTitle, requestedAmount, updatedAt]
+      required: [id, reference, fundingCallId, organisationId, organisationName, status, projectTitle, requestedAmount, updatedAt]
       properties:
         id:
           type: string
@@ -1163,6 +1484,9 @@ components:
         organisationId:
           type: string
           format: uuid
+        organisationName:
+          type: string
+          example: Buurtwerk vzw
         status:
           $ref: '#/components/schemas/ApplicationStatus'
         projectTitle:
@@ -1172,6 +1496,12 @@ components:
           $ref: '#/components/schemas/Amount'
         submittedAt:
           description: Absent while the application is a draft
+          type: string
+          format: date-time
+        replyBy:
+          description: |
+            Present while the application is INFORMATION_REQUESTED: from this moment on it
+            can be assessed without a reply
           type: string
           format: date-time
         updatedAt:
@@ -1224,21 +1554,92 @@ components:
           type: string
           format: date-time
 
+    RequestInformationRequest:
+      description: What to ask the applicant
+      type: object
+      required: [question, replyBy]
+      properties:
+        question:
+          description: At most 4000 characters
+          type: string
+          maxLength: 4000
+          example: Waar zijn de statuten van de vzw?
+        replyBy:
+          description: |
+            Until when the applicant can count on being waited for, excluded: the end of a
+            day in Belgium, 7 to 30 days from today
+          type: string
+          format: date-time
+
+    InformationRequest:
+      description: The question an assessor asked about an application. An application without one leaves it out.
+      type: object
+      required: [question, replyBy, requestedAt]
+      properties:
+        question:
+          type: string
+          example: Waar zijn de statuten van de vzw?
+        replyBy:
+          description: From this moment on the application can be assessed without a reply
+          type: string
+          format: date-time
+        requestedAt:
+          type: string
+          format: date-time
+        reply:
+          $ref: '#/components/schemas/InformationReply'
+
+    InformationReplyRequest:
+      description: The applicant's answer to the question
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          description: At most 4000 characters
+          type: string
+          maxLength: 4000
+          example: De statuten zitten bij de documenten.
+
+    InformationReply:
+      description: The applicant's reply. A request nobody replied to leaves it out.
+      type: object
+      required: [answer, repliedAt]
+      properties:
+        answer:
+          type: string
+          example: De statuten zitten bij de documenten.
+        repliedAt:
+          type: string
+          format: date-time
+
     Recommendation:
       description: The assessor's recommendation
       type: string
       enum: [APPROVE, REJECT]
+
+    ConditionCheck:
+      description: Whether the application meets one of the funding call's conditions
+      type: object
+      required: [conditionId, met]
+      properties:
+        conditionId:
+          type: string
+          format: uuid
+        met:
+          type: boolean
 
     AssessmentRequest:
       description: |
         The assessment to record. `proposedAmount` is required when recommending
         APPROVE and must be absent for REJECT.
       type: object
-      required: [eligible, recommendation, comment]
+      required: [conditionChecks, recommendation, comment]
       properties:
-        eligible:
-          description: Whether the application meets the call's eligibility criteria
-          type: boolean
+        conditionChecks:
+          description: One check for each condition of the funding call
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionCheck'
         recommendation:
           $ref: '#/components/schemas/Recommendation'
         proposedAmount:
@@ -1252,9 +1653,17 @@ components:
     Assessment:
       description: The assessment of an application. `proposedAmount` is present when the recommendation is APPROVE.
       type: object
-      required: [eligible, recommendation, comment, assessedAt]
+      required: [conditionChecks, eligible, recommendation, comment, assessedAt]
       properties:
+        conditionChecks:
+          description: |
+            One check for each condition of the funding call, in no particular order. Empty
+            for an assessment recorded before funding calls had conditions.
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionCheck'
         eligible:
+          description: Whether the application meets every condition of the funding call
           type: boolean
         recommendation:
           $ref: '#/components/schemas/Recommendation'
@@ -1316,10 +1725,21 @@ components:
 
     HistoryStep:
       description: |
-        A step in an application's history. RECEIPT_EMAILED and DECISION_EMAILED are the
-        e-mails to the applicant; the one about a decision never gives the outcome.
+        A step in an application's history. RECEIPT_EMAILED, INFORMATION_REQUEST_EMAILED
+        and DECISION_EMAILED are the e-mails to the applicant; they never give the question
+        or the outcome.
       type: string
-      enum: [CREATED, SUBMITTED, RECEIPT_EMAILED, ASSESSED, APPROVED, REJECTED, DECISION_EMAILED]
+      enum:
+        - CREATED
+        - SUBMITTED
+        - RECEIPT_EMAILED
+        - INFORMATION_REQUESTED
+        - INFORMATION_REQUEST_EMAILED
+        - INFORMATION_PROVIDED
+        - ASSESSED
+        - APPROVED
+        - REJECTED
+        - DECISION_EMAILED
 
     HistoryEntry:
       description: One step in an application's history

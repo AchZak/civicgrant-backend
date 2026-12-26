@@ -11,8 +11,10 @@ record GrantApplicationSummaryRow(
         String reference,
         UUID fundingCallId,
         UUID organisationId,
+        String organisationName,
         ApplicationStatus status,
         String projectTitle,
         BigDecimal requestedAmount,
         @Nullable Instant submittedAt,
+        @Nullable Instant replyBy,
         Instant updatedAt) {}

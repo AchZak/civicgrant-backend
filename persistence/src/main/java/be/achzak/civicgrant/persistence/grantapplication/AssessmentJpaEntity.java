@@ -1,5 +1,7 @@
 package be.achzak.civicgrant.persistence.grantapplication;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,8 +13,11 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +26,9 @@ import org.jspecify.annotations.Nullable;
 @Table(name = "assessment")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+// A builder, not a constructor: eight values, more than Sonar's seven parameters.
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder(access = AccessLevel.PACKAGE)
 class AssessmentJpaEntity {
 
     @Id
@@ -41,20 +49,7 @@ class AssessmentJpaEntity {
     private String comment;
     private Instant assessedAt;
 
-    AssessmentJpaEntity(
-            GrantApplicationJpaEntity grantApplication,
-            String assessorOid,
-            boolean eligible,
-            AssessmentRecommendation recommendation,
-            @Nullable BigDecimal proposedAmount,
-            String comment,
-            Instant assessedAt) {
-        this.grantApplication = grantApplication;
-        this.assessorOid = assessorOid;
-        this.eligible = eligible;
-        this.recommendation = recommendation;
-        this.proposedAmount = proposedAmount;
-        this.comment = comment;
-        this.assessedAt = assessedAt;
-    }
+    @ElementCollection
+    @CollectionTable(name = "condition_check", joinColumns = @JoinColumn(name = "grant_application_id"))
+    private Set<ConditionCheckEmbeddable> conditionChecks;
 }

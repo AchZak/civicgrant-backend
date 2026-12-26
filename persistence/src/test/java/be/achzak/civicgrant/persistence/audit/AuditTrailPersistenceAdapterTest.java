@@ -11,10 +11,11 @@ import be.achzak.civicgrant.core.common.domain.identity.UserId;
 import be.achzak.civicgrant.core.fundingcall.application.port.out.FundingCallRepository;
 import be.achzak.civicgrant.core.fundingcall.domain.BudgetEnvelope;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCall;
+import be.achzak.civicgrant.core.fundingcall.domain.FundingCallAnnouncement;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallId;
 import be.achzak.civicgrant.core.fundingcall.domain.FundingCallReference;
 import be.achzak.civicgrant.core.fundingcall.domain.SubmissionPeriod;
-import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallOpened;
+import be.achzak.civicgrant.core.fundingcall.domain.event.FundingCallLaunched;
 import be.achzak.civicgrant.core.grantapplication.application.port.out.GrantApplicationRepository;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationReference;
@@ -42,6 +43,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -102,7 +105,7 @@ class AuditTrailPersistenceAdapterTest {
         void storesAnEntryOnItsFundingCall() {
             // given
             FundingCallId call = storeFundingCall();
-            AuditEntry entry = AuditEntry.from(new FundingCallOpened(
+            AuditEntry entry = AuditEntry.from(new FundingCallLaunched(
                             call,
                             new FundingCallReference("GRN-2027"),
                             euros("80000.00"),
@@ -117,7 +120,7 @@ class AuditTrailPersistenceAdapterTest {
             // then
             assertThat(storedEvents())
                     .containsExactly(new StoredEvent(
-                            null, null, call.value(), "FUNDING_CALL_OPENED", "programme-manager-1", NOW));
+                            null, null, call.value(), "FUNDING_CALL_LAUNCHED", "programme-manager-1", NOW));
             assertThat(storedDetails())
                     .containsExactlyInAnyOrderElementsOf(entry.details().entrySet());
         }
@@ -129,7 +132,7 @@ class AuditTrailPersistenceAdapterTest {
             Throwable thrown = catchThrowable(() -> jdbc.sql("""
                             INSERT INTO civicgrant.audit_event
                                 (grant_application_id, funding_call_id, event_type, actor_oid, occurred_at, details)
-                            VALUES (:application, :call, 'FUNDING_CALL_OPENED', 'programme-manager-1', now(), '{}'::jsonb)
+                            VALUES (:application, :call, 'FUNDING_CALL_LAUNCHED', 'programme-manager-1', now(), '{}'::jsonb)
                             """)
                     .param("application", UUID.randomUUID())
                     .param("call", UUID.randomUUID())
@@ -154,6 +157,33 @@ class AuditTrailPersistenceAdapterTest {
             assertThat(thrown)
                     .isInstanceOf(DataIntegrityViolationException.class)
                     .hasMessageContaining("ck_audit_event_subject");
+        }
+    }
+
+    @Nested
+    @DisplayName("Keeping an entry")
+    class Keeping {
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(
+                strings = {
+                    "UPDATE civicgrant.audit_event SET actor_oid = 'someone-else'",
+                    "DELETE FROM civicgrant.audit_event"
+                })
+        @DisplayName("refuses to change or delete a stored entry")
+        void refusesToChangeOrDeleteAStoredEntry(String statement) {
+            // given
+            auditTrail.append(AuditEntry.from(
+                    new OrganisationRegistered(storeOrganisation(), ENTERPRISE_NUMBER, APPLICANT, NOW)));
+            entityManager.flush();
+
+            // when
+            Throwable thrown = catchThrowable(() -> jdbc.sql(statement).update());
+
+            // then
+            assertThat(thrown)
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("audit_event is append-only");
         }
     }
 
@@ -202,7 +232,10 @@ class AuditTrailPersistenceAdapterTest {
         fundingCalls.save(FundingCall.restore(
                 call,
                 new FundingCallReference("GRN-2027"),
-                new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                FundingCallAnnouncement.of(
+                        new LocalizedText("Groene daken 2027", "Toitures vertes 2027"),
+                        new LocalizedText("Groene daken.", "Des toitures vertes."),
+                        List.of(new LocalizedText("In Brussel.", "À Bruxelles."))),
                 new SubmissionPeriod(NOW, NOW.plus(Duration.ofDays(90))),
                 BudgetEnvelope.unspent(euros("80000.00"), euros("20000.00")),
                 0,
@@ -226,6 +259,7 @@ class AuditTrailPersistenceAdapterTest {
                         Language.NL),
                 List.of(),
                 ApplicationStatus.DRAFT,
+                null,
                 null,
                 null,
                 null,

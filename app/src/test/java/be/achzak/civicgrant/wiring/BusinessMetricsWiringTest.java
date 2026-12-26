@@ -9,6 +9,9 @@ import be.achzak.civicgrant.core.grantapplication.application.port.in.ApproveApp
 import be.achzak.civicgrant.core.grantapplication.domain.ApplicationId;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +25,8 @@ class BusinessMetricsWiringTest {
     // The monitoring workbook queries these names, so the test pins them.
     private static final String APPLICATIONS_METER = "civicgrant.applications";
     private static final String GRANTED_AMOUNTS_METER = "civicgrant.grants.amount";
+
+    private static final String NOTIFICATIONS_WAITING_METER = "civicgrant.notifications.waiting";
 
     @Autowired
     private ApproveApplicationUseCase approveApplication;
@@ -37,6 +42,23 @@ class BusinessMetricsWiringTest {
 
     @Autowired
     private WiringFixtures fixtures;
+
+    @Test
+    @DisplayName("measures how long the oldest unsent notification has been waiting")
+    void measuresHowLongTheOldestUnsentNotificationHasBeenWaiting() {
+        // given
+        OffsetDateTime anHourAgo = OffsetDateTime.now(ZoneOffset.UTC).minusHours(1);
+
+        // when
+        Double waiting = transactions.execute(transaction -> {
+            insertAnUnsentNotificationFrom(anHourAgo);
+            transaction.setRollbackOnly();
+            return meters.get(NOTIFICATIONS_WAITING_METER).gauge().value();
+        });
+
+        // then
+        assertThat(waiting).isBetween(3600.0, 3660.0);
+    }
 
     @Test
     @DisplayName("counts a committed approval and its granted amount in the business metrics")
@@ -78,6 +100,18 @@ class BusinessMetricsWiringTest {
                         .single())
                 .isEqualTo("ASSESSED");
         assertThat(approvalCount()).isEqualTo(approvalsBefore);
+    }
+
+    private void insertAnUnsentNotificationFrom(OffsetDateTime occurredAt) {
+        jdbc.sql("""
+                        INSERT INTO civicgrant.outbox_message
+                            (id, kind, grant_application_id, application_reference, applicant_oid, language, occurred_at)
+                        VALUES (:id, 'APPLICATION_RECEIVED', :applicationId, 'CG-2026-999998', 'applicant-1', 'NL', :occurredAt)
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("applicationId", UUID.randomUUID())
+                .param("occurredAt", occurredAt)
+                .update();
     }
 
     private double approvalCount() {
