@@ -64,6 +64,10 @@ done
 # delete develop; Renovate deletes its own branches.
 gh api --method PATCH "repos/$repo" --silent --input - <<'EOF'
 {
+  "description": "Backend and Azure infrastructure of CivicGrant, a grant portal for a fictional Belgian public administration. Java 25, Spring Boot 4, hexagonal architecture, PostgreSQL and Bicep.",
+  "homepage": "https://brave-flower-0010efc0f.6.azurestaticapps.net",
+  "has_wiki": false,
+  "has_projects": false,
   "allow_merge_commit": true,
   "delete_branch_on_merge": false,
   "security_and_analysis": {
@@ -72,7 +76,27 @@ gh api --method PATCH "repos/$repo" --silent --input - <<'EOF'
   }
 }
 EOF
-echo "Merge options and secret scanning: applied"
+echo "Description, website, merge options and secret scanning: applied"
+
+gh api --method PUT "repos/$repo/topics" --silent --input - <<'EOF'
+{
+  "names": [
+    "java",
+    "spring-boot",
+    "hexagonal-architecture",
+    "openapi",
+    "postgresql",
+    "transactional-outbox",
+    "testcontainers",
+    "azure",
+    "azure-container-apps",
+    "azure-service-bus",
+    "bicep",
+    "github-actions"
+  ]
+}
+EOF
+echo "Topics: applied"
 
 # Alerts on, but Renovate opens the update pull requests, not Dependabot.
 gh api --method PUT "repos/$repo/vulnerability-alerts" --silent
