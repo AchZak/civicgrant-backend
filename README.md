@@ -13,6 +13,8 @@ I built this to get hands-on with Azure on a project that looks like the applica
 - **Testing:** JUnit, Testcontainers, ArchUnit, and Playwright in the frontend. The build fails when a branch in the domain isn't covered or an adapter class has no test of its own
 - **Frontend:** Angular 22 with signals and PrimeNG, in Dutch, French and English
 
+**[Try the demo](https://brave-flower-0010efc0f.6.azurestaticapps.net)**, no account needed. It's the real frontend on made-up data: it runs in your browser only and doesn't call this backend.
+
 This repository holds the backend and its Azure infrastructure. The frontend lives in [civicgrant-frontend](https://github.com/AchZak/civicgrant-frontend). If you only have a few minutes, start with [Where to look first](#where-to-look-first).
 
 One application from start to finish, in the frontend: the applicant submits it, an assessor asks for a missing document and assesses the application once the applicant has answered, a decision maker approves it, and the applicant reads the decision. The history on the right comes from the audit trail and the outbox, so it shows the e-mails too. The app runs against a mocked API here, and the captions were added for the recording. The frontend's README has more screenshots.
