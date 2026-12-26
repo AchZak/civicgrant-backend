@@ -135,7 +135,7 @@ class GrantApplicationDocumentsTest {
                     .build();
 
             // when
-            application.attachDocument("begroting.pdf", PDF, aPdf(), call, anApplicant(), NOW);
+            application.attachDocument("offerte.pdf", PDF, aPdf(), call, anApplicant(), NOW);
 
             // then
             assertThat(application.documents()).hasSize(10);
@@ -157,6 +157,23 @@ class GrantApplicationDocumentsTest {
             // then
             assertThatDomainException(thrown).isBusinessRuleViolation().hasCode("TOO_MANY_DOCUMENTS");
             assertThat(application.documents()).hasSize(10);
+        }
+
+        @Test
+        @DisplayName("rejects a second document with the same name, whatever its capitals")
+        void rejectsASecondDocumentWithTheSameNameWhateverItsCapitals() {
+            // given
+            SupportingDocument attached = aSupportingDocument();
+            GrantApplication application =
+                    aDraftApplication().forCall(call).withDocuments(attached).build();
+
+            // when
+            Throwable thrown = catchThrowable(
+                    () -> application.attachDocument("Begroting.PDF", PDF, aPdf(), call, anApplicant(), NOW));
+
+            // then
+            assertThatDomainException(thrown).isConflict().hasCode("DOCUMENT_ALREADY_ATTACHED");
+            assertThat(application.documents()).containsExactly(attached);
         }
 
         @Test
@@ -258,6 +275,24 @@ class GrantApplicationDocumentsTest {
 
             // then
             assertThat(application.documents()).hasSize(11);
+        }
+
+        @Test
+        @DisplayName("attaches a corrected version under the name of a submitted document")
+        void attachesACorrectedVersionUnderTheNameOfASubmittedDocument() {
+            // given
+            SupportingDocument submitted = aSupportingDocumentUploadedAt(SUBMITTED_AT);
+            GrantApplication application = anApplicationAwaitingInformation()
+                    .forCall(call)
+                    .withDocuments(submitted)
+                    .build();
+
+            // when
+            SupportingDocument corrected = application.attachDocument(
+                    submitted.fileName(), "application/pdf", aPdf(), call, anApplicant(), NOW);
+
+            // then
+            assertThat(application.documents()).containsExactly(submitted, corrected);
         }
 
         @Test

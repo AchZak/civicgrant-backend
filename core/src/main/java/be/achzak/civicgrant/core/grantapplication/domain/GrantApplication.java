@@ -6,6 +6,7 @@ import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplication
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.APPLICATION_NOT_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.ASSESSMENT_NOT_FOUND;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.CONFLICT_OF_INTEREST;
+import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_ALREADY_ATTACHED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_ALREADY_SUBMITTED;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.DOCUMENT_NOT_FOUND;
 import static be.achzak.civicgrant.core.grantapplication.domain.GrantApplicationErrorCode.FUNDING_CALL_BUDGET_EXHAUSTED;
@@ -52,6 +53,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class GrantApplication {
@@ -156,6 +158,7 @@ public final class GrantApplication {
         ensureRoomForAnotherDocument();
         SupportingDocument document =
                 SupportingDocument.upload(fileName, declaredContentType, content, actor.id(), now);
+        ensureNotAttachedYet(document);
         documents.add(document);
         updatedAt = now;
         events.add(new DocumentAttached(id, document.id(), actor.id(), now));
@@ -365,15 +368,26 @@ public final class GrantApplication {
         return Objects.requireNonNull(informationRequest, "an application waiting for information has its request");
     }
 
-    // Submitted documents don't count: they can't be removed, so ten of them would leave no room for the reply.
     private void ensureRoomForAnotherDocument() {
-        long notYetSubmitted =
-                documents.stream().filter(document -> !isSubmitted(document)).count();
+        long notYetSubmitted = documentsNotYetSubmitted().count();
         if (notYetSubmitted >= MAX_DOCUMENTS) {
             throw new BusinessRuleViolationException(
                     TOO_MANY_DOCUMENTS,
                     "Application " + reference.value() + " already has " + notYetSubmitted + " new documents");
         }
+    }
+
+    private void ensureNotAttachedYet(SupportingDocument document) {
+        if (documentsNotYetSubmitted().anyMatch(document::hasSameNameAs)) {
+            throw new ConflictException(
+                    DOCUMENT_ALREADY_ATTACHED,
+                    "Application " + reference.value() + " already has a document called " + document.fileName());
+        }
+    }
+
+    // Submitted documents can't be removed, so they take no room from the reply and no name from a corrected version.
+    private Stream<SupportingDocument> documentsNotYetSubmitted() {
+        return documents.stream().filter(document -> !isSubmitted(document));
     }
 
     private boolean isSubmitted(SupportingDocument document) {
