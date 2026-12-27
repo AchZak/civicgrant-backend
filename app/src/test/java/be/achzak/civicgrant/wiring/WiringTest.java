@@ -16,7 +16,8 @@ import org.springframework.context.annotation.Import;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://issuer.test/v2.0",
-            "spring.security.oauth2.resourceserver.jwt.audiences=civicgrant-api-test"
+            "spring.security.oauth2.resourceserver.jwt.audiences=civicgrant-api-test",
+            "civicgrant.api.scope=api://civicgrant-api-test/access_as_user"
         })
 @Import({TestcontainersConfiguration.class, WiringFixtures.class})
 @interface WiringTest {}

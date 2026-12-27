@@ -78,6 +78,9 @@ var databaseRole = last(split(appIdentityId, '/'))
 
 var tokenIssuer = '${environment().authentication.loginEndpoint}${tenant().tenantId}/v2.0'
 
+// Must match the registration in modules/entra/api-registration.bicep.
+var apiScope = 'api://${tenant().tenantId}/civicgrant-api-${environmentName}/access_as_user'
+
 var frontendUrl = 'https://${frontend.properties.defaultHostname}'
 
 var serviceBusNamespace = last(split(serviceBusNamespaceId, '/'))
@@ -143,6 +146,10 @@ var appSettings = [
   {
     name: 'SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES'
     value: apiClientId
+  }
+  {
+    name: 'CIVICGRANT_API_SCOPE'
+    value: apiScope
   }
   {
     name: 'CIVICGRANT_CORS_ALLOWEDORIGINS'

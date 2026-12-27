@@ -20,6 +20,7 @@ import org.springframework.core.annotation.AliasFor;
         properties = {
             "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://issuer.test/v2.0",
             "spring.security.oauth2.resourceserver.jwt.audiences=civicgrant-api-test",
+            "civicgrant.api.scope=api://civicgrant-api-test/access_as_user",
             "civicgrant.cors.allowed-origins=" + ApiWebMvcTest.FRONTEND_ORIGIN
         })
 @Import({SecurityConfiguration.class, CurrentActor.class})

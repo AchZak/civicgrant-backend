@@ -16,9 +16,11 @@ spring:
           audiences:
             - 043afaed-01cc-4c6a-a36f-7d3ce49e868d
 
-# Azurite from compose.yaml. The SDK expands this to the emulator's account at
-# 127.0.0.1:10000, so no key appears here.
 civicgrant:
+  api:
+    scope: api://4ea66288-ed96-43a0-b1f9-08ac9b6b6aa4/civicgrant-api-tst/access_as_user
+  # Azurite from compose.yaml. The SDK expands this to the emulator's account at
+  # 127.0.0.1:10000, so no key appears here.
   documents:
     connection-string: UseDevelopmentStorage=true
     container: documents-local
