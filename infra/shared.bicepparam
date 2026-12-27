@@ -10,7 +10,7 @@ param githubSubjectPrefix = 'repo:AchZak@140258958/civicgrant-backend@1422522301
 param frontendGithubSubjectPrefix = 'repo:AchZak@140258958/civicgrant-frontend@1469912800'
 
 // Static Web Apps aren't offered in Belgium or France Central, and West Europe refused this
-// subscription in November 2026. Only the site's metadata lives there.
+// subscription in November 2026. The region only matters for managed Functions: the sites have none.
 param frontendLocation = 'eastus2'
 
 param publishBranches = [
@@ -25,8 +25,8 @@ param budgetAlertEmail = readEnvironmentVariable('BUDGET_ALERT_EMAIL')
 // Same major as compose.yaml and the tests.
 param postgresVersion = '18'
 
-// Belgium Central had no capacity for B1ms in November 2026.
-param postgresLocation = 'francecentral'
+// Belgium Central had no capacity for PostgreSQL's B1ms in November 2026.
+param workloadLocation = 'francecentral'
 
 param environmentNames = [
   'tst'

@@ -28,10 +28,10 @@ param budgetAlertEmail string
 @description('Major PostgreSQL version of the shared server.')
 param postgresVersion string
 
-@description('Azure region of the PostgreSQL server. The environments\' apps run in the same region, so their queries never cross regions.')
-param postgresLocation string
+@description('Azure region of the environments and of what their apps use: the PostgreSQL server, the documents storage and Service Bus.')
+param workloadLocation string
 
-@description('Environments to prepare: each gets a database, two identities and a resource group.')
+@description('Environments to prepare: each gets a database, four identities and a resource group.')
 param environmentNames array
 
 @description('Default enforces the guardrails; DoNotEnforce only reports on them, to review a new rule before switching it on.')
@@ -105,8 +105,8 @@ module postgres 'modules/shared/postgresql-server.bicep' = {
   scope: resourceGroup
   params: {
     // The region is part of the hash: a failed create left the Belgium Central name reserved.
-    name: 'psql-civicgrant-${uniqueString(subscription().subscriptionId, postgresLocation)}'
-    location: postgresLocation
+    name: 'psql-civicgrant-${uniqueString(subscription().subscriptionId, workloadLocation)}'
+    location: workloadLocation
     tags: tags
     version: postgresVersion
     databaseNames: [for environmentName in environmentNames: 'civicgrant_${environmentName}']
@@ -121,7 +121,7 @@ module postgres 'modules/shared/postgresql-server.bicep' = {
 
 module guardrails 'modules/shared/guardrails-definition.bicep' = {
   params: {
-    allowedLocations: union([location], [postgresLocation])
+    allowedLocations: union([location], [workloadLocation])
     inheritedTagNames: objectKeys(tags)
   }
 }
@@ -139,7 +139,7 @@ module environments 'modules/shared/environment-foundations.bicep' = [
   for environmentName in environmentNames: {
     params: {
       environmentName: environmentName
-      location: postgresLocation
+      location: workloadLocation
       tags: union(tags, { environment: environmentName })
       sharedResourceGroupName: resourceGroup.name
       githubSubjectPrefix: githubSubjectPrefix
@@ -159,8 +159,8 @@ module environments 'modules/shared/environment-foundations.bicep' = [
 module documentsStorage 'modules/shared/documents-storage.bicep' = {
   scope: resourceGroup
   params: {
-    name: 'stcivicgrant${take(uniqueString(subscription().subscriptionId, postgresLocation), 12)}'
-    location: postgresLocation
+    name: 'stcivicgrant${take(uniqueString(subscription().subscriptionId, workloadLocation), 12)}'
+    location: workloadLocation
     tags: tags
     containers: [
       for (environmentName, i) in environmentNames: {
@@ -175,8 +175,8 @@ module documentsStorage 'modules/shared/documents-storage.bicep' = {
 module serviceBus 'modules/shared/service-bus.bicep' = {
   scope: resourceGroup
   params: {
-    name: 'sbns-civicgrant-${uniqueString(subscription().subscriptionId, postgresLocation)}'
-    location: postgresLocation
+    name: 'sbns-civicgrant-${uniqueString(subscription().subscriptionId, workloadLocation)}'
+    location: workloadLocation
     tags: tags
     queues: [
       for (environmentName, i) in environmentNames: {
