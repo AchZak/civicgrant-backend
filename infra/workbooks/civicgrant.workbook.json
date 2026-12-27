@@ -4,7 +4,7 @@
     {
       "type": 1,
       "content": {
-        "json": "## CivicGrant\nHow the API is doing: traffic, refusals, server errors, slow operations, the grant workflow and the log lines worth a look. Health probes (`/actuator/health`) are left out everywhere: they are most of the traffic and say nothing about users."
+        "json": "## CivicGrant\nHow the API is doing: traffic, refusals, server errors, slow operations, the grant workflow, notifications that can't leave and the log lines worth a look. Health probes (`/actuator/health`) are left out everywhere: they are most of the traffic and say nothing about users. The API scales to zero when nobody uses it and measures nothing then, so a gap in a chart isn't a failure."
       },
       "name": "introduction"
     },
@@ -172,6 +172,23 @@
         "visualization": "barchart"
       },
       "name": "workflow-over-time"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppMetrics\n| where Name == 'civicgrant_notifications_waiting'\n| summarize seconds = max(Max) by bin(TimeGenerated, {TimeRange:grain})",
+        "size": 0,
+        "title": "Notifications waiting for Service Bus, longest wait in seconds",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__WORKSPACE_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "name": "notifications-waiting"
     },
     {
       "type": 3,
