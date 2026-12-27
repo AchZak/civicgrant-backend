@@ -39,3 +39,8 @@ server:
     header:
       forwarded:
         strategy: web-server
+
+logging:
+  level:
+    # Warns on every Blob call that it leaves out Content-Length, which Java's HttpClient sets itself.
+    com.azure.core.http.jdk.httpclient.JdkHttpClient: error

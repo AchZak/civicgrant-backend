@@ -18,3 +18,8 @@ management:
     health:
       probes:
         enabled: true
+
+logging:
+  level:
+    # Warns at every normal start and stop. NotificationProcessor logs a receive that really fails.
+    com.azure.core.amqp.implementation.MessageFlux: error
