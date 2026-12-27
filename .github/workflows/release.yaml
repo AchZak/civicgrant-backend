@@ -24,6 +24,7 @@ jobs:
       contents: read
       actions: read
       deployments: read
+      security-events: read
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
       ci-run-id: ${{ steps.ci-run.outputs.run-id }}
@@ -69,6 +70,26 @@ jobs:
           done
           echo "::error::$COMMIT was never deployed to tst successfully. Wait for its CI run, or push to develop again."
           exit 1
+
+      # A ruleset can't check this: it needs CodeQL results on main, and only develop is analysed.
+      - name: Check the CodeQL results
+        env:
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          analyses=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$COMMIT&event=dynamic&status=success" \
+            --jq '[.workflow_runs[] | select(.path == "dynamic/github-code-scanning/codeql")] | length')
+          if [[ "$analyses" == "0" ]]; then
+            echo "::error::CodeQL has no successful run for $COMMIT. Wait for it or re-run it, then re-run this job."
+            exit 1
+          fi
+          alerts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?tool_name=CodeQL&ref=refs/heads/develop&state=open&per_page=100" \
+            --jq '.[] | select(.rule.security_severity_level == "high" or .rule.security_severity_level == "critical") | "\(.rule.id) \(.html_url)"')
+          if [[ -n "$alerts" ]]; then
+            echo "::error::CodeQL has open high or critical alerts. Fix them on develop, or dismiss them with a reason and re-run this job."
+            echo "$alerts"
+            exit 1
+          fi
+          echo "CodeQL analysed $COMMIT and has no open high or critical alerts."
 
       - name: Find the CI run
         id: ci-run
