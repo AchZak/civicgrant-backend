@@ -28,16 +28,16 @@ De subsidie betaalt onder meer gebarentolken, audiodescriptie, ringleidingen en 
      'Les personnes malentendantes, malvoyantes ou sensibles aux stimulations restent souvent à l''écart des théâtres, des salles de concert et des musées. Cet appel leur rend les spectacles et les expositions accessibles.
 
 La subvention finance notamment des interprètes en langue des signes, l''audiodescription, des boucles magnétiques et des représentations adaptées.',
-     '2026-04-30T22:00:00Z', '2027-03-31T22:00:00Z', 75000.00, 25000.00, '2026-04-13T09:00:00Z'),
+     '2026-04-30T22:00:00Z', '2028-03-31T22:00:00Z', 75000.00, 25000.00, '2026-04-13T09:00:00Z'),
     ('c0000000-0000-4000-8000-000000000003', 'ENE-2026',
-     'Energiezuinige gebouwen voor verenigingen 2026-2027', 'Des bâtiments associatifs économes en énergie 2026-2027',
+     'Energiezuinige gebouwen voor verenigingen 2026-2028', 'Des bâtiments associatifs économes en énergie 2026-2028',
      'Veel verenigingen werken in oude gebouwen met hoge energiekosten. Deze oproep helpt hen om minder energie te verbruiken, zodat er meer geld overblijft voor hun werking.
 
 De subsidie betaalt onder meer isolatie, hoogrendementsglas, warmtepompen, ventilatie, zonnepanelen en ledverlichting.',
      'De nombreuses associations occupent des bâtiments anciens dont les factures d''énergie sont élevées. Cet appel les aide à consommer moins, afin de libérer des moyens pour leurs activités.
 
 La subvention finance notamment l''isolation, le vitrage à haut rendement, les pompes à chaleur, la ventilation, les panneaux solaires et l''éclairage LED.',
-     '2026-08-31T22:00:00Z', '2027-06-30T22:00:00Z', 500000.00, 50000.00, '2026-08-10T09:00:00Z'),
+     '2026-08-31T22:00:00Z', '2028-12-31T23:00:00Z', 500000.00, 50000.00, '2026-08-10T09:00:00Z'),
     ('c0000000-0000-4000-8000-000000000004', 'DIG-2026',
      'Digitale hulp in de buurt 2026-2027', 'Aide numérique de proximité 2026-2027',
      'Bankieren, een afspraak maken bij de dokter of een attest aanvragen gebeurt steeds vaker online. Deze oproep steunt organisaties die mensen helpen voor wie dat niet vanzelf gaat.
@@ -47,15 +47,15 @@ De subsidie betaalt onder meer persoonlijke begeleiding, computerlessen, de ople
 
 La subvention finance notamment l''accompagnement individuel, les cours d''informatique, la formation de bénévoles et le prêt d''appareils.',
      '2026-09-30T22:00:00Z', '2027-12-31T23:00:00Z', 240000.00, 30000.00, '2026-09-07T09:00:00Z'),
-    ('c0000000-0000-4000-8000-000000000005', 'JWZ-2027',
-     'Mentaal welzijn van jongeren 2027', 'Bien-être mental des jeunes 2027',
+    ('c0000000-0000-4000-8000-000000000005', 'JWZ-2028',
+     'Mentaal welzijn van jongeren 2028', 'Bien-être mental des jeunes 2028',
      'Jongeren die het moeilijk hebben, zoeken niet altijd de weg naar professionele hulp. Deze oproep steunt plekken waar ze met hun verhaal terechtkunnen, dicht bij huis en zonder wachtlijst.
 
 De subsidie betaalt onder meer inloopmomenten, groepsgesprekken, een chatlijn en de opleiding van jeugdwerkers.',
      'Les jeunes en difficulté ne trouvent pas toujours le chemin vers une aide professionnelle. Cet appel soutient des lieux où ils peuvent se confier, près de chez eux et sans liste d''attente.
 
 La subvention finance notamment des permanences, des groupes de parole, une ligne de chat et la formation d''animateurs.',
-     '2027-02-28T23:00:00Z', '2027-10-31T23:00:00Z', 300000.00, 40000.00, '2026-12-14T09:00:00Z');
+     '2028-02-29T23:00:00Z', '2028-10-31T23:00:00Z', 300000.00, 40000.00, '2026-12-14T09:00:00Z');
 
 INSERT INTO eligibility_condition (id, funding_call_id, position, text_nl, text_fr)
 SELECT gen_random_uuid(), call.id, condition.position, condition.text_nl, condition.text_fr
@@ -100,15 +100,15 @@ FROM (VALUES
      'Les accompagnateurs sont formés et traitent les données personnelles de manière confidentielle.'),
     ('DIG-2026', 4, 'Geen andere subsidie dekt dezelfde kosten.',
      'Aucune autre subvention ne couvre les mêmes coûts.'),
-    ('JWZ-2027', 0, 'De deelnemers zijn tussen 12 en 25 jaar oud.',
+    ('JWZ-2028', 0, 'De deelnemers zijn tussen 12 en 25 jaar oud.',
      'Les participants ont entre 12 et 25 ans.'),
-    ('JWZ-2027', 1, 'De deelname is gratis en vraagt geen doorverwijzing.',
+    ('JWZ-2028', 1, 'De deelname is gratis en vraagt geen doorverwijzing.',
      'La participation est gratuite et ne nécessite pas d''orientation préalable.'),
-    ('JWZ-2027', 2, 'Een erkende welzijns- of gezondheidsorganisatie is partner van het project.',
+    ('JWZ-2028', 2, 'Een erkende welzijns- of gezondheidsorganisatie is partner van het project.',
      'Une organisation agréée du secteur du bien-être ou de la santé est partenaire du projet.'),
-    ('JWZ-2027', 3, 'Wie met minderjarigen werkt, legt een uittreksel uit het strafregister voor.',
+    ('JWZ-2028', 3, 'Wie met minderjarigen werkt, legt een uittreksel uit het strafregister voor.',
      'Toute personne qui travaille avec des mineurs présente un extrait de casier judiciaire.'),
-    ('JWZ-2027', 4, 'Geen andere subsidie dekt dezelfde kosten.',
+    ('JWZ-2028', 4, 'Geen andere subsidie dekt dezelfde kosten.',
      'Aucune autre subvention ne couvre les mêmes coûts.')
 ) AS condition (call_reference, position, text_nl, text_fr)
 JOIN funding_call call ON call.reference = condition.call_reference;
@@ -406,7 +406,7 @@ FROM (VALUES
     (9, '2026-11-26T09:15:00Z', 'APPROVED', 30000.00, NULL,
      'Het project bereikt inwoners die door het verdwijnen van loketten de grootste drempel ervaren. De begeleiding is gratis, gebeurt ter plaatse en loopt een volledig jaar. De voorwaarden zijn vervuld en de begroting is evenwichtig. Het gevraagde bedrag wordt toegekend.'),
     (11, '2026-12-08T13:15:00Z', 'REJECTED', NULL, 'INCOMPLETE',
-     'L''appel demande un audit énergétique ou un devis. Ce document manquait à la demande et n''a pas été transmis avant le 17 novembre 2026, malgré notre question du 3 novembre. L''économie attendue ne peut donc pas être vérifiée. L''appel reste ouvert jusqu''au 30 juin 2027 : une nouvelle demande complète peut encore être introduite.'),
+     'L''appel demande un audit énergétique ou un devis. Ce document manquait à la demande et n''a pas été transmis avant le 17 novembre 2026, malgré notre question du 3 novembre. L''économie attendue ne peut donc pas être vérifiée. L''appel reste ouvert jusqu''au 31 décembre 2028 : une nouvelle demande complète peut encore être introduite.'),
     (13, '2026-12-03T10:25:00Z', 'REJECTED', NULL, 'INSUFFICIENT_QUALITY',
      'La demande remplit les conditions de l''appel, mais elle ne permet pas de juger ce que le projet apportera. Le programme, le nombre de participants et la méthode ne sont pas décrits, et l''achat de matériel, qui représente 60 % du budget, n''est pas justifié. Une demande plus détaillée peut encore être introduite jusqu''au 31 décembre 2027.')
 ) AS demo (number, decided_at, outcome, granted_amount, rejection_ground, motivation)
