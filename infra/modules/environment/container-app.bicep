@@ -96,16 +96,6 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = {
           // Consumption in a workload profiles environment adds no default probes.
           probes: [
             {
-              type: 'Startup'
-              httpGet: {
-                path: '/actuator/health/liveness'
-                port: appPort
-              }
-              periodSeconds: 1
-              timeoutSeconds: 3
-              failureThreshold: 180
-            }
-            {
               type: 'Liveness'
               httpGet: {
                 path: '/actuator/health/liveness'
@@ -124,6 +114,16 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = {
               periodSeconds: 5
               timeoutSeconds: 3
               failureThreshold: 3
+            }
+            {
+              type: 'Startup'
+              httpGet: {
+                path: '/actuator/health/liveness'
+                port: appPort
+              }
+              periodSeconds: 1
+              timeoutSeconds: 3
+              failureThreshold: 180
             }
           ]
         }
