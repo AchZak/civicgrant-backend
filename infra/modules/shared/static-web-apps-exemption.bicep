@@ -9,7 +9,7 @@ resource locationExemption 'Microsoft.Authorization/policyExemptions@2024-12-01-
     ]
     exemptionCategory: 'Waiver'
     displayName: 'Static Web Apps outside the allowed regions'
-    description: 'Static Web Apps are not offered in Belgium or France Central. Only their metadata lives in their region; the files are served from the worldwide edge and hold no personal data.'
+    description: 'Static Web Apps are not offered in Belgium or France Central. Their region only decides where managed Functions run, and the site has none; its files are served worldwide and hold no personal data.'
     resourceSelectors: [
       {
         name: 'staticWebApps'

@@ -1,7 +1,7 @@
 ﻿@description('Name of the Static Web App.')
 param name string
 
-@description('Azure region of the Static Web App: where its metadata lives, the content is served worldwide.')
+@description('Azure region of the Static Web App. It only decides where managed Functions run: the files are served worldwide.')
 param location string
 
 @description('Tags applied to the Static Web App.')

@@ -3,7 +3,7 @@ targetScope = 'subscription'
 @description('Azure region of the resource group and the deploy identity.')
 param location string
 
-@description('Azure region of the Static Web App: where its metadata lives, the content is served worldwide.')
+@description('Azure region of the Static Web App. It only decides where managed Functions run: the files are served worldwide.')
 param frontendLocation string
 
 @description('GitHub OIDC subject prefix of the frontend\'s repository, the same value shared.bicepparam holds.')
