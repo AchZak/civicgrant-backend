@@ -69,7 +69,7 @@ jobs:
       # Pull requests from forks get no secrets, so they have no token to analyse with.
       - name: Analyse with SonarQube
         if: github.event_name == 'push' || !github.event.pull_request.head.repo.fork
-        run: ./mvnw org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+        run: ./mvnw org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
